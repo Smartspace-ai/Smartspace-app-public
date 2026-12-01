@@ -12,6 +12,7 @@ import {
   mapCommentDtoToModel,
   mapCommentsDtoToModels,
 } from '@/domains/comments/mapper';
+import { mapMyConnectionDtoToModel } from '@/domains/connections/mapper';
 import { coerceFileUploadResponse } from '@/domains/files/service';
 import { mapFlowRunVariablesDtoToModel } from '@/domains/flowruns/mapper';
 import {
@@ -454,6 +455,19 @@ const cases: ConformanceCase[] = [
         payload
       );
       return parsed.map(mapThreadUserDtoToModel);
+    },
+  }),
+
+  // connections — fetchMyConnections
+  conformanceCase({
+    name: 'connections: mine (myConnectionsGetMyConnectionsResponse)',
+    schema: ChatZod.myConnectionsGetMyConnectionsResponse,
+    run: (payload) => {
+      const parsed = parseOrThrow(
+        ChatZod.myConnectionsGetMyConnectionsResponse,
+        payload
+      );
+      return parsed.map(mapMyConnectionDtoToModel);
     },
   }),
 
