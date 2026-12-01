@@ -4,6 +4,7 @@ import Tooltip from '@mui/material/Tooltip';
 import {
   ChevronDown,
   Database,
+  KeyRound,
   LogOut,
   MessageSquare,
   Moon,
@@ -21,6 +22,7 @@ import { useRouteIds } from '@/platform/routing/RouteIdsProvider';
 import { useThreadUsers } from '@/domains/thread-users';
 import { useActiveUser } from '@/domains/users';
 
+import { YourConnectionsDialog } from '@/ui/connections/YourConnectionsDialog';
 import { ThreadRenameModal } from '@/ui/threads/ThreadRenameModal';
 
 import {
@@ -64,6 +66,7 @@ export function ChatHeader() {
   const { instance } = useMsal();
   const [addUsersOpen, setAddUsersOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
   const canAddUsers = !!workspaceId && !!threadId;
   const canRename = !!activeThread && !workspaceError;
 
@@ -265,6 +268,14 @@ export function ChatHeader() {
             )}
             <button
               type="button"
+              onClick={() => setConnectionsOpen(true)}
+              className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-primary"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Your connections
+            </button>
+            <button
+              type="button"
               onClick={handleLogout}
               className="flex items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-primary"
             >
@@ -274,6 +285,11 @@ export function ChatHeader() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <YourConnectionsDialog
+        open={connectionsOpen}
+        onClose={() => setConnectionsOpen(false)}
+      />
 
       {activeThread && (
         <ThreadRenameModal
