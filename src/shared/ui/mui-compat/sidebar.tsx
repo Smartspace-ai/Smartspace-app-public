@@ -296,6 +296,8 @@ const Sidebar = forwardRef<
     side?: 'left' | 'right';
     variant?: 'sidebar' | 'floating' | 'inset';
     collapsible?: 'offcanvas' | 'icon' | 'none';
+    /** Desktop open width (any CSS length). Defaults to SIDEBAR_WIDTH. */
+    width?: string;
   }
 >(
   (
@@ -304,6 +306,7 @@ const Sidebar = forwardRef<
       side = 'left',
       variant = 'sidebar',
       collapsible = 'offcanvas',
+      width = SIDEBAR_WIDTH,
       children,
       ...props
     },
@@ -367,13 +370,13 @@ const Sidebar = forwardRef<
     }
 
     // Desktop view: in-flow flex column whose width animates between
-    // SIDEBAR_WIDTH (open) and 0 (collapsed). Inner panel keeps a fixed
+    // `width` (open) and 0 (collapsed). Inner panel keeps a fixed
     // width so content stays put while the wrapper clips it via
     // overflow:hidden. Avoids the fragile fixed-position + spacer +
     // group-data selector trick that previously didn't reflect state
     // changes when the chat-ui package CSS was loaded alongside the
     // consumer's Tailwind output.
-    const desktopWidth = isOpen ? SIDEBAR_WIDTH : '0px';
+    const desktopWidth = isOpen ? width : '0px';
     return (
       <div
         ref={ref}
@@ -398,7 +401,7 @@ const Sidebar = forwardRef<
             side === 'left' ? 'border-r' : 'border-l',
             className
           )}
-          style={{ width: SIDEBAR_WIDTH }}
+          style={{ width }}
           {...props}
         >
           {children}
