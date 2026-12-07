@@ -54,7 +54,11 @@ export type {
   Variables,
   Workspace,
 } from './domains/workspaces/model';
-export type { FlowRunVariables } from './domains/flowruns/model';
+export type {
+  FlowRunVariables,
+  LlmCost,
+  ThreadCost,
+} from './domains/flowruns/model';
 export type { SpeechConfig, SpeechToken } from './domains/speech/model';
 export type { Model, ModelProperty } from './domains/models/model';
 export { getModelIcon } from './domains/models/model-icon';
@@ -165,7 +169,11 @@ export {
   useTaggableWorkspaceUsers,
   taggableUsersOptions,
 } from './domains/workspaces/queries';
-export { useFlowRunVariables } from './domains/flowruns/queries';
+export {
+  useFlowRunVariables,
+  threadCostOptions,
+  useThreadCost,
+} from './domains/flowruns/queries';
 export { useUpdateFlowRunVariable } from './domains/flowruns/mutations';
 export { useModels } from './domains/models/queries';
 export { useSpeechConfig } from './domains/speech/queries';
