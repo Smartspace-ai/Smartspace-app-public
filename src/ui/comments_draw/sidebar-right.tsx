@@ -26,6 +26,9 @@ import {
 import { renderContentWithMentions } from './renderContentWithMentions';
 
 const MAX_COMMENT_LENGTH = 350;
+// Wider than the default 300px rail so comment bubbles have room to read;
+// scales with the viewport but stays bounded so the chat column keeps space.
+const COMMENTS_PANEL_WIDTH = 'clamp(400px, 33vw, 520px)';
 
 function CommentSkeleton({ mine }: { mine?: boolean }) {
   return (
@@ -146,6 +149,7 @@ export function SidebarRight() {
     // Tailwind's default grey and show as a light hairline in dark mode.
     <Sidebar
       side="right"
+      width={COMMENTS_PANEL_WIDTH}
       className="ss-sidebar__right border-l border-border bg-background"
     >
       {/* `text-foreground`: the Sidebar primitive stamps `text-sidebar-foreground`
