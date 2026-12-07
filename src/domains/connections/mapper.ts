@@ -13,6 +13,11 @@ export function mapMyConnectionDtoToModel(dto: MyConnectionDto): MyConnection {
     id: dto.id,
     name: dto.name,
     kind: dto.kind,
+    // A kind this app does not know gets neither a key field nor a sign-in.
+    authType:
+      dto.authType === 'oauth' || dto.authType === 'apiKey'
+        ? dto.authType
+        : 'other',
     hasValue: dto.hasValue,
     modifiedAt: dto.modifiedAt ? new Date(dto.modifiedAt) : null,
   };

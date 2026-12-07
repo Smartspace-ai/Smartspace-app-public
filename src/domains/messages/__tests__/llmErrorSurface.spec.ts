@@ -52,6 +52,7 @@ describe('getMessageErrorText', () => {
     ['secret.not_found', 404, "secret this flow uses doesn't exist"],
     ['MS404', 404, "secret this flow uses doesn't exist"],
     ['connector.user_value_not_set', 404, 'Your connections'],
+    ['connector.sign_in_required', 404, "aren't signed in"],
     ['connector.run_has_no_user', 400, 'needs a signed-in user'],
   ])('has a specific message for %s', (errorCode, code, fragment) => {
     const text = getMessageErrorText({ code, errorCode });
