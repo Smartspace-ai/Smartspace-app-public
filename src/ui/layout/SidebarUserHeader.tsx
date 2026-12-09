@@ -8,9 +8,8 @@ import { SidebarTrigger } from '@/shared/ui/mui-compat/sidebar';
 import { Logo } from '@/assets/logo';
 
 /**
- * Brand row at the top of the left rail: the wordmark, and the toggle that
- * closes the rail. Once closed, the chat header shows the toggle that brings
- * it back.
+ * Brand row at the top of the left sidebar: the wordmark, and the toggle that
+ * collapses the sidebar to its rail (`SidebarRail`), which has the toggle back.
  *
  * The account menu used to live here beside the logo; the design moves it into
  * the chat header (see `ui/header/chat-header.tsx`).
@@ -24,10 +23,10 @@ export default function SidebarUserHeader() {
     <div className="flex items-center gap-3 px-5 pt-5 pb-4">
       {/* Teams shows its own app identity, so the wordmark stays out there. */}
       {!isInTeams && (
-        // Scale by width, not height — the wordmark is wider than the rail at
-        // its natural size, and an over-constrained <svg> crops rather than
-        // shrinks. `ss-logo` lets the rail's stylesheet knock it back to white.
-        // `max-w` pins it so it can't balloon inside the wider overlay rail on
+        // Scale by width, not height — the wordmark is wider than the sidebar
+        // at its natural size, and an over-constrained <svg> crops rather than
+        // shrinks. `ss-logo` lets the sidebar's stylesheet knock it back to white.
+        // `max-w` pins it so it can't balloon inside the wider overlay sheet on
         // mobile.
         <Logo className="ss-logo h-auto max-h-7 w-full min-w-0 max-w-[180px]" />
       )}

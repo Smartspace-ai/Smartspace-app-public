@@ -4,7 +4,6 @@ import type { FC, ReactElement } from 'react';
 import type { LlmCost } from '@/domains/flowruns/model';
 
 import {
-  COST_ESTIMATE_NOTE,
   formatCost,
   formatTokens,
   isPartialCost,
@@ -57,9 +56,6 @@ export const UsageBreakdown: FC<{ cost: LlmCost }> = ({ cost }) => {
           and {cost.unpricedCalls === 1 ? 'is' : 'are'} not in this total.
         </p>
       )}
-      <p className="mt-3 text-[0.625rem] leading-snug text-muted-foreground">
-        {COST_ESTIMATE_NOTE}
-      </p>
     </div>
   );
 };

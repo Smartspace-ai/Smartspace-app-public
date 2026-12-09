@@ -13,6 +13,3 @@ export const formatTokens = (count: number): string => count.toLocaleString();
 
 /** True when some calls had no known price, so `costUsd` understates. */
 export const isPartialCost = (cost: LlmCost): boolean => cost.unpricedCalls > 0;
-
-export const COST_ESTIMATE_NOTE =
-  "Estimated in USD from model providers' public list prices. Actual charges can differ.";

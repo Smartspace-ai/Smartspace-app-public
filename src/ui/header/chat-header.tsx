@@ -61,7 +61,7 @@ export function ChatHeader() {
   } = useWorkspace(workspaceId);
   const { data: activeThread } = useThread({ workspaceId, threadId });
   const { data: threadUsers } = useThreadUsers(threadId);
-  const { leftOpen, rightOpen, isMobile } = useSidebar();
+  const { rightOpen, isMobile } = useSidebar();
   const { isDark, hostControlled, toggle: toggleTheme } = useColorScheme();
   const activeUser = useActiveUser();
   const { instance } = useMsal();
@@ -205,9 +205,9 @@ export function ChatHeader() {
       <div className="flex shrink-0 items-center gap-0.5">
         <ThreadCost workspaceId={workspaceId} threadId={threadId} />
 
-        {/* The open rail has its own toggle beside the logo; this one brings
-            it back once it is closed, and opens the sheet on mobile. */}
-        {(isMobile || !leftOpen) && (
+        {/* On desktop the sidebar carries its own toggle, open or collapsed to
+            its rail; on mobile it is a sheet, opened from here. */}
+        {isMobile && (
           <SidebarTrigger
             side="left"
             icon={<PanelLeft className="h-4 w-4" />}
