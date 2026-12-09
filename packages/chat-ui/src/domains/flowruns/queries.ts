@@ -5,6 +5,7 @@ import type { ChatService } from '@/platform/chat';
 import { useChatService } from '@/platform/chat';
 
 import { useThreadIsRunning } from '@/domains/threads/queries';
+import { useWorkspace } from '@/domains/workspaces/queries';
 
 import { useIsDraftThreadId } from '@/shared/utils/threadId';
 
@@ -44,7 +45,8 @@ export const threadCostOptions = ({
 
 /**
  * The thread's estimated LLM cost, in total and per message. Undefined for a
- * draft thread or a service without `fetchThreadCost`. Refetches when the
+ * draft thread, a service without `fetchThreadCost`, or a workspace that does
+ * not show pricing (the API refuses the read there). Refetches when the
  * thread's flow stops running, since that is when a message's cost is final.
  * One query per thread, so every reader of its cost shares the cache entry.
  */
@@ -56,7 +58,12 @@ export function useThreadCost(
   // Reactive: a new thread stops being a draft when its first message is sent,
   // and the query must switch on then.
   const isDraft = useIsDraftThreadId(threadId);
-  const enabled = !!threadId && !isDraft && !!service.fetchThreadCost;
+  const { data: workspace } = useWorkspace(workspaceId ?? '');
+  const enabled =
+    !!threadId &&
+    !isDraft &&
+    !!service.fetchThreadCost &&
+    !!workspace?.showPricing;
   const query = useQuery({
     ...threadCostOptions({ service, threadId: threadId ?? '' }),
     enabled,
@@ -66,9 +73,14 @@ export function useThreadCost(
   const wasRunning = useRef(isRunning);
   const { refetch } = query;
   useEffect(() => {
-    if (wasRunning.current && !isRunning && enabled) void refetch();
+    // Every message reads this hook, so every one sees the run end: join the
+    // request already in flight rather than cancel it and send another.
+    if (wasRunning.current && !isRunning && enabled)
+      void refetch({ cancelRefetch: false });
     wasRunning.current = isRunning;
   }, [isRunning, enabled, refetch]);
 
-  return query;
+  // A disabled query still returns its cache, so a workspace that turns
+  // pricing off would keep showing what was read before.
+  return enabled ? query : { ...query, data: undefined };
 }

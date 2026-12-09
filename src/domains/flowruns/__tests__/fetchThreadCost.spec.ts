@@ -34,7 +34,7 @@ describe('fetchThreadCost', () => {
     const cost = await fetchThreadCost(THREAD_ID);
 
     expect(requestedId).toBe(THREAD_ID);
-    expect(cost.byMessageId[MESSAGE_ID]).toEqual({
+    expect(cost.byMessageId[MESSAGE_ID]).toMatchObject({
       costUsd: 0.25,
       calls: 2,
       unpricedCalls: 1,

@@ -13,7 +13,14 @@ export function mapFlowRunVariablesDtoToModel(dto: unknown): FlowRunVariables {
   return dto as FlowRunVariables;
 }
 
-const noCost = (): LlmCost => ({ costUsd: 0, calls: 0, unpricedCalls: 0 });
+const noCost = (): LlmCost => ({
+  costUsd: 0,
+  calls: 0,
+  unpricedCalls: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  reasoningTokens: 0,
+});
 
 /**
  * Sum a thread's invocations into its total and a cost per message. An
@@ -31,6 +38,9 @@ export function mapInvocationsToThreadCost(dto: InvocationsDto): ThreadCost {
         cost.costUsd += usage.costUsd;
         cost.calls += usage.calls;
         cost.unpricedCalls += usage.unpricedCalls;
+        cost.inputTokens += usage.inputTokens;
+        cost.outputTokens += usage.outputTokens;
+        cost.reasoningTokens += usage.reasoningOutputTokens;
       }
     }
   }

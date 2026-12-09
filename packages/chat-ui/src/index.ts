@@ -13,6 +13,10 @@ export { ChatVariablesForm } from './chat-variables/VariablesForm';
 // the session logic with their own button.
 export { DictationButton } from './messages/DictationButton';
 export type { DictationButtonProps } from './messages/DictationButton';
+
+// A thread's or message's cost and its usage breakdown, for the host's header.
+export { UsageBreakdown, UsageInfo } from './messages/UsageBreakdown';
+export { formatCost, isPartialCost } from './shared/utils/formatCost';
 export { useDictation } from './shared/speech/useDictation';
 export type {
   DictationError,

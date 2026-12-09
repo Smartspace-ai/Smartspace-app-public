@@ -44,6 +44,7 @@ import { useThread, useWorkspace } from '@smartspace/chat-ui';
 
 import { AddUsersToThreadDialog } from './add-users-dialog';
 import { NotificationPanel } from './notifications-panel';
+import { ThreadCost } from './thread-cost';
 
 /** 32px round icon buttons, matching the reference header's action row. */
 const iconButton =
@@ -60,7 +61,7 @@ export function ChatHeader() {
   } = useWorkspace(workspaceId);
   const { data: activeThread } = useThread({ workspaceId, threadId });
   const { data: threadUsers } = useThreadUsers(threadId);
-  const { rightOpen } = useSidebar();
+  const { leftOpen, rightOpen, isMobile } = useSidebar();
   const { isDark, hostControlled, toggle: toggleTheme } = useColorScheme();
   const activeUser = useActiveUser();
   const { instance } = useMsal();
@@ -202,11 +203,17 @@ export function ChatHeader() {
 
       {/* Actions */}
       <div className="flex shrink-0 items-center gap-0.5">
-        <SidebarTrigger
-          side="left"
-          icon={<PanelLeft className="h-4 w-4" />}
-          className={`${iconButton} h-8 w-8 p-0`}
-        />
+        <ThreadCost workspaceId={workspaceId} threadId={threadId} />
+
+        {/* The open rail has its own toggle beside the logo; this one brings
+            it back once it is closed, and opens the sheet on mobile. */}
+        {(isMobile || !leftOpen) && (
+          <SidebarTrigger
+            side="left"
+            icon={<PanelLeft className="h-4 w-4" />}
+            className={`${iconButton} h-8 w-8 p-0`}
+          />
+        )}
 
         <SidebarTrigger
           side="right"

@@ -5,7 +5,16 @@ import { makeInvocation, makeInvocationUsage } from '@/test/factories';
 import { mapInvocationsToThreadCost } from '../mapper';
 
 const usage = (costUsd: number, calls: number, unpricedCalls = 0) =>
-  makeInvocationUsage({ costUsd, calls, unpricedCalls });
+  makeInvocationUsage({
+    costUsd,
+    calls,
+    unpricedCalls,
+    inputTokens: 0,
+    outputTokens: 0,
+    reasoningOutputTokens: 0,
+  });
+
+const noTokens = { inputTokens: 0, outputTokens: 0, reasoningTokens: 0 };
 
 describe('mapInvocationsToThreadCost', () => {
   it('gives each message the cost of its own invocations, and the thread all of them', () => {
@@ -30,8 +39,8 @@ describe('mapInvocationsToThreadCost', () => {
     ]);
 
     expect(cost.byMessageId).toEqual({
-      'message-a': { costUsd: 0.005, calls: 3, unpricedCalls: 0 },
-      'message-b': { costUsd: 0.004, calls: 1, unpricedCalls: 0 },
+      'message-a': { costUsd: 0.005, calls: 3, unpricedCalls: 0, ...noTokens },
+      'message-b': { costUsd: 0.004, calls: 1, unpricedCalls: 0, ...noTokens },
     });
     expect(cost.total.costUsd).toBeCloseTo(0.01);
     expect(cost.total.calls).toBe(5);
@@ -67,9 +76,51 @@ describe('mapInvocationsToThreadCost', () => {
     expect(cost.total.unpricedCalls).toBe(1);
   });
 
+  it('sums input, output and reasoning tokens for the message and the total', () => {
+    // Break: drop one of the token sums, or read reasoning from outputTokens.
+    const cost = mapInvocationsToThreadCost([
+      makeInvocation({
+        triggerSubjectId: null,
+        usage: [
+          makeInvocationUsage({
+            inputTokens: 100,
+            outputTokens: 10,
+            reasoningOutputTokens: 0,
+          }),
+        ],
+      }),
+      makeInvocation({
+        triggerSubjectId: 'message-a',
+        usage: [
+          makeInvocationUsage({
+            inputTokens: 200,
+            outputTokens: 20,
+            reasoningOutputTokens: 5,
+          }),
+          makeInvocationUsage({
+            inputTokens: 300,
+            outputTokens: 30,
+            reasoningOutputTokens: 7,
+          }),
+        ],
+      }),
+    ]);
+
+    expect(cost.byMessageId['message-a']).toMatchObject({
+      inputTokens: 500,
+      outputTokens: 50,
+      reasoningTokens: 12,
+    });
+    expect(cost.total).toMatchObject({
+      inputTokens: 600,
+      outputTokens: 60,
+      reasoningTokens: 12,
+    });
+  });
+
   it('is empty for a thread with no invocations', () => {
     expect(mapInvocationsToThreadCost([])).toEqual({
-      total: { costUsd: 0, calls: 0, unpricedCalls: 0 },
+      total: { costUsd: 0, calls: 0, unpricedCalls: 0, ...noTokens },
       byMessageId: {},
     });
   });

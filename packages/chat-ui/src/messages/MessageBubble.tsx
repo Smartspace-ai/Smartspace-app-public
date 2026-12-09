@@ -2,7 +2,7 @@
 import { JsonSchema } from '@jsonforms/core';
 import { JsonForms } from '@jsonforms/react';
 import Button from '@mui/material/Button';
-import { FC, useEffect, useRef, useState } from 'react';
+import { FC, ReactNode, useEffect, useRef, useState } from 'react';
 
 import { FileInfo } from '@/domains/files';
 import { getFileIcon } from '@/domains/files/utils';
@@ -56,6 +56,8 @@ export interface MessageBubbleProps {
    * reveal animation.
    */
   isStreaming?: boolean;
+  /** The message's cost, shown in the meta row after the time. */
+  cost?: ReactNode;
   onSubmitUserForm?: (name: string, value: unknown) => void;
 }
 
@@ -71,6 +73,7 @@ export const MessageBubble: FC<MessageBubbleProps> = (props) => {
     userOutput,
     userInput,
     isStreaming,
+    cost,
     onSubmitUserForm,
   } = props;
   const [responseFormData, setResponseFormData] = useState<unknown>(userInput);
@@ -189,6 +192,7 @@ export const MessageBubble: FC<MessageBubbleProps> = (props) => {
           </span>
         </>
       ) : null}
+      {cost}
       {/* Revealed on hover only where hovering exists, so touch keeps it. */}
       <span
         className={`-my-1 [&>button]:h-6 [&>button]:w-6 ${REVEAL_ON_HOVER}`}
