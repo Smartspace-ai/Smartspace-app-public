@@ -313,6 +313,39 @@ describe('YourConnectionsDialog', () => {
     expect(popup.close).toHaveBeenCalled();
   });
 
+  // Red when a start that fails after the dialog closed leaves the popup open
+  // and blank.
+  it('closes the popup when the sign-in fails to start after the dialog closed', async () => {
+    let failStart!: () => void;
+    const startFails = new Promise<void>((resolve) => (failStart = resolve));
+    server.use(
+      http.get('*/me/connections', () => HttpResponse.json([xero])),
+      http.post('*/me/connections/:id/sign-in', async () => {
+        await startFails;
+        return HttpResponse.json(
+          { status: 503, code: 'connector.sign_in_unavailable' },
+          { status: 503 }
+        );
+      })
+    );
+    const popup = popupWindow();
+
+    const { rerender } = render(
+      <YourConnectionsDialog open onClose={vi.fn()} />
+    );
+    const row = await screen.findByRole('region', { name: 'Xero' });
+    fireEvent.click(within(row).getByRole('button', { name: 'Sign in' }));
+    await within(row).findByText(/Waiting for you to sign in/);
+    rerender(<YourConnectionsDialog open={false} onClose={vi.fn()} />);
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Xero' })).toBeNull()
+    );
+
+    failStart();
+
+    await waitFor(() => expect(popup.close).toHaveBeenCalled());
+  });
+
   // Red when a blocked popup still starts a sign-in nobody can finish.
   it('asks to allow popups and starts nothing when the popup is blocked', async () => {
     let started = false;

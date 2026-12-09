@@ -182,15 +182,17 @@ function SignInRow({ connection }: { connection: MyConnection }) {
     }
     const controller = new AbortController();
     waiting.current = controller;
-    signIn.mutate(
-      {
+    // Settled through the promise, not mutate's callbacks: those are dropped
+    // once the dialog closes, and a start that fails after that would leave
+    // the popup open and blank.
+    signIn
+      .mutateAsync({
         id: connection.id,
         appOrigin: oauthAppOrigin(),
         authorize: (authorizeUrl) =>
           authorizeInPopup(popup, authorizeUrl, controller.signal),
-      },
-      { onError: () => popup.close() }
-    );
+      })
+      .catch(() => popup.close());
   };
 
   return (
