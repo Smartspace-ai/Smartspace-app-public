@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   SignInCancelledError,
+  SignInRefusedError,
   authorizeInPopup,
   openSignInPopup,
   relayOAuthCallback,
@@ -116,15 +117,31 @@ describe('authorizeInPopup', () => {
     expect(popup.close).toHaveBeenCalled();
   });
 
-  // Red when a refusal at the provider resolves, or reads as a cancel.
-  it('fails when the provider answers with an error', async () => {
+  // Red when a refusal at the provider resolves, reads as a cancel, or loses
+  // the provider's error code.
+  it.each([
+    ['access_denied', 'The sign-in was declined.'],
+    ['invalid_scope', 'The provider could not sign you in (invalid_scope).'],
+  ])('fails with the provider refusal %s', async (error, said) => {
     const popup = popupWindow();
     const signIn = authorizeInPopup(popup as unknown as Window, authorizeUrl);
 
-    providerAnswers({ state: 's-1', error: 'access_denied' });
+    providerAnswers({ state: 's-1', error });
+
+    await expect(signIn).rejects.toBeInstanceOf(SignInRefusedError);
+    await expect(signIn).rejects.toThrow(said);
+  });
+
+  // Red when an answer with neither a code nor an error resolves, or reads as
+  // a refusal.
+  it('fails when the provider answers with neither a code nor an error', async () => {
+    const popup = popupWindow();
+    const signIn = authorizeInPopup(popup as unknown as Window, authorizeUrl);
+
+    providerAnswers({ state: 's-1' });
 
     await expect(signIn).rejects.toThrow('not completed');
-    await expect(signIn).rejects.not.toBeInstanceOf(SignInCancelledError);
+    await expect(signIn).rejects.not.toBeInstanceOf(SignInRefusedError);
   });
 
   // Red when a provider address with no state waits for an answer that can

@@ -38,6 +38,18 @@ export class SignInCancelledError extends Error {
   }
 }
 
+/** The provider answered with an error, its OAuth code in `error`, instead of signing the person in. */
+export class SignInRefusedError extends Error {
+  constructor(readonly error: string) {
+    super(
+      error === 'access_denied'
+        ? 'The sign-in was declined.'
+        : `The provider could not sign you in (${error}).`
+    );
+    this.name = 'SignInRefusedError';
+  }
+}
+
 /**
  * Opens the popup. Call it straight from the click, before any request:
  * a browser blocks a popup opened after an await. Null when it was blocked.
@@ -98,8 +110,9 @@ export function authorizeInPopup(
       const message = event.data;
       // Someone else's sign-in, or a link the person was handed.
       if (message?.state !== state) return;
-      const code = message.code;
+      const { code, error } = message;
       if (code) finish(() => resolve({ state, code }));
+      else if (error) finish(() => reject(new SignInRefusedError(error)));
       else finish(() => reject(new Error('The sign-in was not completed.')));
     };
     signal?.addEventListener('abort', onAbort);

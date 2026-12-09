@@ -262,9 +262,9 @@ describe('YourConnectionsDialog', () => {
     expect(popup.close).toHaveBeenCalled();
   });
 
-  // Red when a refusal at the provider still finishes the sign-in, or says
-  // nothing.
-  it('says the sign-in failed when the provider refuses it', async () => {
+  // Red when a refusal at the provider still finishes the sign-in, says
+  // nothing, or reads as a failure here.
+  it('says the provider declined when it refuses the sign-in', async () => {
     let completed = false;
     server.use(
       http.get('*/me/connections', () => HttpResponse.json([xero])),
@@ -286,8 +286,31 @@ describe('YourConnectionsDialog', () => {
     await within(row).findByText(/Waiting for you to sign in/);
     providerAnswers({ state: 'state-refused', error: 'access_denied' });
 
-    expect(await screen.findByText('Failed to sign in')).toBeTruthy();
+    expect(await screen.findByText('The sign-in was declined.')).toBeTruthy();
+    expect(screen.queryByText('Failed to sign in')).toBeNull();
     expect(completed).toBe(false);
+  });
+
+  // Red when a failure here reads as a refusal at the provider.
+  it('says the sign-in failed when it cannot be started', async () => {
+    server.use(
+      http.get('*/me/connections', () => HttpResponse.json([xero])),
+      http.post('*/me/connections/:id/sign-in', () =>
+        HttpResponse.json(
+          { status: 503, code: 'connector.sign_in_unavailable' },
+          { status: 503 }
+        )
+      )
+    );
+    const popup = popupWindow();
+
+    render(<YourConnectionsDialog open onClose={vi.fn()} />);
+    const row = await screen.findByRole('region', { name: 'Xero' });
+    fireEvent.click(within(row).getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('Failed to sign in')).toBeTruthy();
+    expect(screen.queryByText(/declined|could not sign you in/)).toBeNull();
+    expect(popup.close).toHaveBeenCalled();
   });
 
   // Red when a blocked popup still starts a sign-in nobody can finish.

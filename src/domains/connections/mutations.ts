@@ -1,7 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { SignInCancelledError } from '@/platform/oauth/signInPopup';
+import {
+  SignInCancelledError,
+  SignInRefusedError,
+} from '@/platform/oauth/signInPopup';
 
 import type { ConnectionSignInResult } from './model';
 import { connectionsKeys } from './queryKeys';
@@ -47,8 +50,10 @@ export function useSignInToMyConnection() {
     },
     // The variables carry the step that receives the one-time code.
     gcTime: 0,
+    // A refusal at the provider says so, apart from a failure here.
     onError: (error) => {
-      if (!(error instanceof SignInCancelledError))
+      if (error instanceof SignInRefusedError) toast.error(error.message);
+      else if (!(error instanceof SignInCancelledError))
         toast.error('Failed to sign in');
     },
     onSettled: () => qc.invalidateQueries({ queryKey: connectionsKeys.list() }),
