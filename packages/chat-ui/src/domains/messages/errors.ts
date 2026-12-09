@@ -60,6 +60,14 @@ const ERROR_CODE_TEXT = {
     "⚠️ **A credential couldn't be loaded**\n\nAn administrator needs to check this flow's secrets.",
   'secret.not_found':
     "⚠️ **A secret this flow uses doesn't exist**\n\nAn administrator needs to add it, or point the flow at another one.",
+  // Per-user MCP connectors. The person can set their own key or sign in, so
+  // the text sends them to the page where they do.
+  'connector.user_value_not_set':
+    "⚠️ **Your own key for a connected tool isn't set**\n\nThis step uses a tool that needs a key set separately for each person, and none is set for you yet. Add yours under **Your connections** in the account menu, then send your message again.",
+  'connector.sign_in_required':
+    "⚠️ **You aren't signed in to a connected tool**\n\nThis step uses a tool you sign in to yourself, and you haven't yet, or your sign-in has ended. Sign in under **Your connections** in the account menu, then send your message again.",
+  'connector.run_has_no_user':
+    "⚠️ **This step needs a signed-in user**\n\nIt uses a tool with a person's own key or sign-in, so it can't run when no one started the run.",
 } satisfies Partial<Record<ErrorCodeKnown, string>>;
 
 // Codes the API no longer sends, kept so stored messages still read.

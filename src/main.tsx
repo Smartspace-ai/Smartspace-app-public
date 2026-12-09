@@ -23,6 +23,10 @@ import {
 } from '@/platform/auth/sessionExpiry';
 import { removeSplash } from '@/platform/boot/removeSplash';
 import { ssError, ssInfoAlways, ssWarn } from '@/platform/log';
+import {
+  OAUTH_CALLBACK_PATH,
+  relayOAuthCallback,
+} from '@/platform/oauth/signInPopup';
 import { queryClient } from '@/platform/reactQueryClient';
 
 import AppProviders from '@/app/AppProviders';
@@ -102,15 +106,19 @@ onSessionRenewed(() => {
   void router.invalidate();
 });
 
-// Auth-response guard: if this page loaded inside an MSAL popup or MSAL's
-// hidden renewal iframe (an opener or a parent frame, AND an auth response in
-// the URL hash), do NOT render the full SPA. The app tab's MSAL instance
-// monitors that window's URL, extracts the auth hash, and closes it. Rendering
-// the SPA here causes the "full app in popup" and "double popup" bugs. For the
-// iframe MSAL normally reads the hash and removes it before this runs; this is
-// the backstop. We require an auth hash so that normal window.open(...) links (e.g. from the
-// admin portal), and the app inside Teams, don't skip the entire app.
-if (isAuthResponsePage()) {
+// A connector's sign-in provider sending its popup back: pass the answer on
+// and start nothing else, not even this app's own Microsoft sign-in.
+if (window.location.pathname === OAUTH_CALLBACK_PATH) {
+  relayOAuthCallback();
+} else if (isAuthResponsePage()) {
+  // Auth-response guard: if this page loaded inside an MSAL popup or MSAL's
+  // hidden renewal iframe (an opener or a parent frame, AND an auth response in
+  // the URL hash), do NOT render the full SPA. The app tab's MSAL instance
+  // monitors that window's URL, extracts the auth hash, and closes it. Rendering
+  // the SPA here causes the "full app in popup" and "double popup" bugs. For the
+  // iframe MSAL normally reads the hash and removes it before this runs; this is
+  // the backstop. We require an auth hash so that normal window.open(...) links (e.g. from the
+  // admin portal), and the app inside Teams, don't skip the entire app.
   removeSplash();
   const rootEl = document.getElementById('root');
   if (rootEl) rootEl.textContent = 'Completing sign-in...';
