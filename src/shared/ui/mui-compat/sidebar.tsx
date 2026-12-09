@@ -298,6 +298,8 @@ const Sidebar = forwardRef<
     collapsible?: 'offcanvas' | 'icon' | 'none';
     /** Desktop open width (any CSS length). Defaults to SIDEBAR_WIDTH. */
     width?: string;
+    /** Desktop closed width. Defaults to 0: the sidebar goes entirely. */
+    collapsedWidth?: string;
   }
 >(
   (
@@ -307,6 +309,7 @@ const Sidebar = forwardRef<
       variant = 'sidebar',
       collapsible = 'offcanvas',
       width = SIDEBAR_WIDTH,
+      collapsedWidth = '0px',
       children,
       ...props
     },
@@ -370,13 +373,13 @@ const Sidebar = forwardRef<
     }
 
     // Desktop view: in-flow flex column whose width animates between
-    // `width` (open) and 0 (collapsed). Inner panel keeps a fixed
-    // width so content stays put while the wrapper clips it via
-    // overflow:hidden. Avoids the fragile fixed-position + spacer +
+    // `width` (open) and `collapsedWidth` (closed; 0 by default). Inner
+    // panel keeps a fixed width so content stays put while the wrapper
+    // clips it via overflow:hidden. Avoids the fragile fixed-position + spacer +
     // group-data selector trick that previously didn't reflect state
     // changes when the chat-ui package CSS was loaded alongside the
     // consumer's Tailwind output.
-    const desktopWidth = isOpen ? width : '0px';
+    const desktopWidth = isOpen ? width : collapsedWidth;
     return (
       <div
         ref={ref}
@@ -386,11 +389,11 @@ const Sidebar = forwardRef<
         data-side={side}
         data-sidebar="root"
         // `relative` is load-bearing, not decoration. While collapsed this
-        // wrapper is 0px wide and relies on `overflow-hidden` to clip the
-        // fixed-width panel inside it — but on a statically positioned box that
-        // clip doesn't stop the panel counting towards the *document's*
-        // scrollable width, so closing the rail gave the page a 272px horizontal
-        // scrollbar. Positioning the wrapper makes the clip authoritative.
+        // wrapper is narrower than its panel and relies on `overflow-hidden`
+        // to clip the fixed-width panel inside it — but on a statically
+        // positioned box that clip doesn't stop the panel counting towards the
+        // *document's* scrollable width, so closing the sidebar gave the page a
+        // 272px horizontal scrollbar. Positioning the wrapper makes the clip authoritative.
         className="relative block shrink-0 self-stretch overflow-hidden text-sidebar-foreground transition-[width] duration-300 ease-in-out"
         style={{ width: desktopWidth }}
       >

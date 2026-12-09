@@ -18,6 +18,7 @@ export type Workspace = {
   tags: string[]; // normalized default []
 
   showSources: boolean; // normalized default false
+  showPricing: boolean; // normalized default false: cost and tokens stay hidden
   dataSpaces: unknown[]; // normalized default []
 
   // Identity / timestamps stay optional — the backend genuinely omits these

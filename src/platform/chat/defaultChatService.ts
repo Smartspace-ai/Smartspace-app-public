@@ -6,6 +6,7 @@ import {
 import {
   cancelFlowRun as flowrunsCancelFlowRun,
   fetchFlowRunVariables as flowrunsFetchFlowRunVariables,
+  fetchThreadCost as flowrunsFetchThreadCost,
   updateFlowRunVariable as flowrunsUpdateFlowRunVariable,
 } from '@/domains/flowruns/service';
 import {
@@ -79,6 +80,8 @@ export function createDefaultChatService(): ChatService {
     fetchModels: (opts) => modelsFetchModels(opts),
 
     cancelFlowRun: (flowRunId) => flowrunsCancelFlowRun(flowRunId),
+
+    fetchThreadCost: (threadId) => flowrunsFetchThreadCost(threadId),
 
     getSpeechConfig: () => speechFetchSpeechConfig(),
 

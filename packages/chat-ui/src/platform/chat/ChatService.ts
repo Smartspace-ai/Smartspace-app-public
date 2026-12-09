@@ -1,5 +1,5 @@
 import type { FileInfo, FileScope } from '@/domains/files/model';
-import type { FlowRunVariables } from '@/domains/flowruns/model';
+import type { FlowRunVariables, ThreadCost } from '@/domains/flowruns/model';
 import type { Message, MessageContentItem } from '@/domains/messages/model';
 import type { Model } from '@/domains/models/model';
 import type { SpeechConfig, SpeechToken } from '@/domains/speech/model';
@@ -106,6 +106,12 @@ export interface ChatService {
    * compiling — the composer only shows a Stop button when it is provided.
    */
   cancelFlowRun?(flowRunId: string): Promise<void>;
+
+  /**
+   * The thread's estimated LLM cost, in total and per message. Optional so
+   * existing service implementations keep compiling: without it no cost shows.
+   */
+  fetchThreadCost?(threadId: string): Promise<ThreadCost>;
 
   /**
    * Speech-to-text (composer dictation). Both are optional so existing

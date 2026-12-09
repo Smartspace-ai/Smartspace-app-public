@@ -1,10 +1,18 @@
 // src/ui/messages/MessageList/MessageItem.tsx
 
-import { FC, Fragment, ReactNode } from 'react';
+import {
+  cloneElement,
+  FC,
+  Fragment,
+  isValidElement,
+  ReactElement,
+  ReactNode,
+} from 'react';
 
 import { useChatContext } from '@/platform/chat';
 
 import { FileInfo } from '@/domains/files';
+import { useThreadCost } from '@/domains/flowruns/queries';
 import { Message, MessageContentItem } from '@/domains/messages';
 import { MessageValueType } from '@/domains/messages/enums';
 import {
@@ -22,7 +30,8 @@ import { useWorkspace } from '@/domains/workspaces';
 import { getChatbotName } from '@/theme/public-config';
 
 // local UI
-import { MessageBubble } from './MessageBubble';
+import { MessageBubble, type MessageBubbleProps } from './MessageBubble';
+import { MessageCost } from './MessageCost';
 import { MessageErrorDetails } from './MessageErrorDetails';
 import { MessageReasoning } from './MessageReasoning';
 import type { MessageResponseSource } from './MessageSources';
@@ -154,6 +163,7 @@ export const MessageItem: FC<MessageItemProps> = ({
   const { data: workspace } = useWorkspace(workspaceId);
   const chatbotName = getChatbotName(workspace?.name);
   const { addInputToMessageMutation } = useAddInputToMessage();
+  const { data: threadCost } = useThreadCost(workspaceId, threadId);
 
   // `channels` must echo the `_user` Output value's own channel map — the
   // `case '_user'` lookup below matches an Input back to its Output via
@@ -523,6 +533,27 @@ export const MessageItem: FC<MessageItemProps> = ({
       </Fragment>
     );
   });
+
+  // The cost goes in the meta row of the message's last output bubble (not an
+  // error bubble), once its run is over: while live the figure is still growing.
+  const messageCost = message.id
+    ? threadCost?.byMessageId[message.id]
+    : undefined;
+  if (!isLive && messageCost) {
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const bubble = bubbles[i];
+      if (
+        isValidElement<MessageBubbleProps>(bubble) &&
+        bubble.type === MessageBubble &&
+        bubble.props.type === MessageValueType.OUTPUT
+      ) {
+        bubbles[i] = cloneElement(bubble as ReactElement<MessageBubbleProps>, {
+          cost: <MessageCost cost={messageCost} />,
+        });
+        break;
+      }
+    }
+  }
 
   return bubbles;
 };

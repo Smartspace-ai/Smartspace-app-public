@@ -1,4 +1,5 @@
 import { commentHandlers } from './comments';
+import { flowRunHandlers } from './flowruns';
 import { messageHandlers } from './messages';
 import { notificationHandlers } from './notifications';
 import { threadHandlers } from './threads';
@@ -10,4 +11,5 @@ export const handlers = [
   ...commentHandlers,
   ...notificationHandlers,
   ...workspaceHandlers,
+  ...flowRunHandlers,
 ];

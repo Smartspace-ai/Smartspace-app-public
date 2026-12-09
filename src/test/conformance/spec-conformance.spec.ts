@@ -14,7 +14,10 @@ import {
 } from '@/domains/comments/mapper';
 import { mapMyConnectionDtoToModel } from '@/domains/connections/mapper';
 import { coerceFileUploadResponse } from '@/domains/files/service';
-import { mapFlowRunVariablesDtoToModel } from '@/domains/flowruns/mapper';
+import {
+  mapFlowRunVariablesDtoToModel,
+  mapInvocationsToThreadCost,
+} from '@/domains/flowruns/mapper';
 import {
   coerceMessageDto,
   coerceMessageValueDto,
@@ -505,6 +508,19 @@ const cases: ConformanceCase[] = [
         payload
       );
       return mapFlowRunVariablesDtoToModel(parsed);
+    },
+  }),
+
+  // flowruns — fetchThreadCost
+  conformanceCase({
+    name: 'flowruns: invocations (flowRunsGetInvocationsResponse)',
+    schema: ChatZod.flowRunsGetInvocationsResponse,
+    run: (payload) => {
+      const parsed = parseOrThrow(
+        ChatZod.flowRunsGetInvocationsResponse,
+        payload
+      );
+      return mapInvocationsToThreadCost(parsed);
     },
   }),
 
