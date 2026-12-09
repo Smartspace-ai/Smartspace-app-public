@@ -121,7 +121,10 @@ describe('authorizeInPopup', () => {
   // the provider's error code.
   it.each([
     ['access_denied', 'The sign-in was declined.'],
-    ['invalid_scope', 'The provider could not sign you in (invalid_scope).'],
+    [
+      'invalid_scope',
+      'The provider could not sign you in (invalid_scope). Ask your admin to check this connection.',
+    ],
   ])('fails with the provider refusal %s', async (error, said) => {
     const popup = popupWindow();
     const signIn = authorizeInPopup(popup as unknown as Window, authorizeUrl);

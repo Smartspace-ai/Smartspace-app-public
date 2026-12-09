@@ -44,7 +44,7 @@ export class SignInRefusedError extends Error {
     super(
       error === 'access_denied'
         ? 'The sign-in was declined.'
-        : `The provider could not sign you in (${error}).`
+        : `The provider could not sign you in (${error}). Ask your admin to check this connection.`
     );
     this.name = 'SignInRefusedError';
   }
