@@ -117,22 +117,49 @@ export async function addInputToMessage({
   value: unknown;
   channels: Record<string, number> | null;
 }): Promise<Message> {
-  const response = await fetchAuthed(`/messages/${messageId}/values`, {
+  return postAndReadLastMessage(`/messages/${messageId}/values`, {
+    name,
+    value,
+    channels,
+  });
+}
+
+// Answer a waiting `_request` output by its value id. The server works out the
+// input's name and channels from the stored request, checks the caller is the
+// message's sender, and streams as `/values` does.
+export async function answerMessageRequest({
+  messageId,
+  valueId,
+  value,
+}: {
+  messageId: string;
+  valueId: string;
+  value: unknown;
+}): Promise<Message> {
+  return postAndReadLastMessage(
+    `/messages/${messageId}/values/${valueId}/answer`,
+    { value }
+  );
+}
+
+async function postAndReadLastMessage(
+  path: string,
+  body: unknown
+): Promise<Message> {
+  const response = await fetchAuthed(path, {
     method: 'POST',
     headers: {
       Accept: 'text/event-stream',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ name, value, channels }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
-    throw new Error(
-      `POST /messages/${messageId}/values failed with status ${response.status}`
-    );
+    throw new Error(`POST ${path} failed with status ${response.status}`);
   }
   if (!response.body) {
-    throw new Error('POST /messages/:id/values returned no body');
+    throw new Error(`POST ${path} returned no body`);
   }
 
   const messageDtoSchema = messagesResponseSchema.shape.data.element;

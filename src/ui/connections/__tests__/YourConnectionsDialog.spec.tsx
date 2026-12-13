@@ -98,6 +98,31 @@ describe('YourConnectionsDialog', () => {
     expect(within(docsRow).getByText(/^Key set/)).toBeTruthy();
   });
 
+  // Red when a dialog opened to set up one connection lists the others too.
+  it('shows only the connection it was opened for', async () => {
+    server.use(
+      http.get('*/me/connections', () => HttpResponse.json([crm, docs]))
+    );
+
+    render(<YourConnectionsDialog open onClose={vi.fn()} focusId={docs.id} />);
+
+    expect(await screen.findByRole('region', { name: 'Docs' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'CRM' })).toBeNull();
+  });
+
+  // Red when a dialog opened for a connection the person cannot use says
+  // they have no connections at all.
+  it('says the connection it was opened for is not available', async () => {
+    server.use(http.get('*/me/connections', () => HttpResponse.json([crm])));
+
+    render(<YourConnectionsDialog open onClose={vi.fn()} focusId={docs.id} />);
+
+    expect(
+      await screen.findByText("This connection isn't available to you.")
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'CRM' })).toBeNull();
+  });
+
   // Red when the key goes to another connection, is kept in the field once
   // saved, or the list does not refresh after it.
   it('saves the key for that connection, clears the field and refreshes', async () => {

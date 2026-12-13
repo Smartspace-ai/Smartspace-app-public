@@ -66,6 +66,7 @@ vi.mock('@/platform/auth/sessionExpiry', () => ({
 
 import {
   addInputToMessage,
+  answerMessageRequest,
   fetchMessages,
   postMessage,
 } from '@/domains/messages/service';
@@ -269,5 +270,54 @@ describe('messages service', () => {
         channels: null,
       })
     ).rejects.toThrow(/status 500/);
+  });
+
+  // Red when the answer goes to another route, carries more than the value
+  // (the server works out name and channels itself), or the stream's last
+  // message is not what comes back.
+  it('answerMessageRequest posts only the value to the request’s answer route', async () => {
+    const frame = JSON.stringify({
+      id: 'm1',
+      createdAt: '2024-01-01',
+      createdBy: 'u1',
+      hasComments: false,
+      createdByUserId: 'u1',
+      messageThreadId: 't1',
+      values: [],
+    });
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(bodyFromChunks([`data: ${frame}\n\n`]), { status: 200 })
+    ) as unknown as typeof fetch;
+    globalThis.fetch = fetchMock;
+
+    const result = await answerMessageRequest({
+      messageId: 'm1',
+      valueId: 'v9',
+      value: { connected: true },
+    });
+
+    expect(result.id).toBe('m1');
+    const [rawUrl, init] = (fetchMock as unknown as ReturnType<typeof vi.fn>)
+      .mock.calls[0] as [string, RequestInit];
+    expect(rawUrl).toBe('https://api.test/messages/m1/values/v9/answer');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({
+      value: { connected: true },
+    });
+  });
+
+  it('answerMessageRequest rejects when the server refuses the answer', async () => {
+    globalThis.fetch = vi.fn(
+      async () => new Response('expired', { status: 409 })
+    ) as typeof fetch;
+
+    await expect(
+      answerMessageRequest({
+        messageId: 'm1',
+        valueId: 'v9',
+        value: { connected: true },
+      })
+    ).rejects.toThrow(/status 409/);
   });
 });

@@ -1,4 +1,4 @@
-export type { Message, MessageContentItem } from './model';
+export type { Message, MessageContentItem, MessageValue } from './model';
 export * from './enums';
 export * from './mutations';
 export { messagesListOptions, useMessages } from './queries';

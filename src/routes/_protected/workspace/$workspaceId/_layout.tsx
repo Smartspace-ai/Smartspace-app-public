@@ -15,6 +15,7 @@ import {
 
 import { useDrainPendingThreadUsersOnSend } from '@/domains/thread-users';
 
+import { renderMessageRequest } from '@/ui/connections/ConnectionRequestCard';
 import { PageSkeleton } from '@/ui/feedback';
 import { PendingThreadsProvider } from '@/ui/threads/PendingThreadsContext';
 
@@ -42,6 +43,7 @@ export function ChatProviderBridge({ children }: { children: ReactNode }) {
       workspaceId={workspaceId}
       threadId={threadId}
       identity={{ userId, displayName }}
+      renderRequest={renderMessageRequest}
     >
       {children}
     </ChatProvider>

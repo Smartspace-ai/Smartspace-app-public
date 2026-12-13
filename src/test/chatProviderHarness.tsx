@@ -6,6 +6,7 @@ import {
   ChatProvider,
   type ChatIdentity,
   type ChatService,
+  type RequestRenderer,
 } from '@smartspace/chat-ui';
 
 export type FakeChatServiceOverrides = Partial<ChatService>;
@@ -45,6 +46,7 @@ export type ChatHarnessOptions = {
   threadId?: string;
   identity?: ChatIdentity;
   queryClient?: QueryClient;
+  renderRequest?: RequestRenderer;
 };
 
 const DEFAULT_IDENTITY: ChatIdentity = {
@@ -70,6 +72,7 @@ export function buildChatHarness(opts: ChatHarnessOptions = {}) {
         workspaceId={workspaceId}
         threadId={threadId}
         identity={identity}
+        renderRequest={opts.renderRequest}
       >
         {children}
       </ChatProvider>

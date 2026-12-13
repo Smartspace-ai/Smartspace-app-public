@@ -31,6 +31,8 @@ import { parseDateTimeHuman } from '@smartspace/chat-ui';
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Show this one connection only: the dialog was opened to set it up. */
+  focusId?: string;
 }
 
 /**
@@ -38,8 +40,11 @@ interface Props {
  * own, and a place to set, replace or remove it. Both are write-only: a row
  * says whether one is set and when, never what it is.
  */
-export function YourConnectionsDialog({ open, onClose }: Props) {
+export function YourConnectionsDialog({ open, onClose, focusId }: Props) {
   const connections = useMyConnections({ enabled: open });
+  const shown = focusId
+    ? connections.data?.filter((connection) => connection.id === focusId)
+    : connections.data;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -70,12 +75,14 @@ export function YourConnectionsDialog({ open, onClose }: Props) {
               </Button>
             </div>
           )}
-          {connections.data?.length === 0 && (
+          {shown?.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No tool you can use needs a key or sign-in of your own.
+              {focusId
+                ? "This connection isn't available to you."
+                : 'No tool you can use needs a key or sign-in of your own.'}
             </p>
           )}
-          {connections.data?.map((connection) =>
+          {shown?.map((connection) =>
             connection.authType === 'oauth' ? (
               <SignInRow key={connection.id} connection={connection} />
             ) : connection.authType === 'apiKey' ? (
