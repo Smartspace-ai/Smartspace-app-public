@@ -92,6 +92,17 @@ export function ChatHeader() {
 
   return (
     <header className="ss-chat__header flex h-14 shrink-0 items-center gap-4 border-b border-border/60 px-6 max-sm:gap-2 max-sm:px-4">
+      {/* On desktop the sidebar carries its own toggle, open or collapsed to
+          its rail; on mobile it is a sheet, opened from here. It leads the
+          header so it sits on the left, where the desktop toggle is. */}
+      {isMobile && (
+        <SidebarTrigger
+          side="left"
+          icon={<PanelLeft className="h-4 w-4" />}
+          className={`${iconButton} -ml-2 h-8 w-8 shrink-0 p-0`}
+        />
+      )}
+
       {/* Title + participants */}
       <div className="min-w-0 flex-1">
         {workspaceLoading && !activeThread ? (
@@ -204,16 +215,6 @@ export function ChatHeader() {
       {/* Actions */}
       <div className="flex shrink-0 items-center gap-0.5">
         <ThreadCost workspaceId={workspaceId} threadId={threadId} />
-
-        {/* On desktop the sidebar carries its own toggle, open or collapsed to
-            its rail; on mobile it is a sheet, opened from here. */}
-        {isMobile && (
-          <SidebarTrigger
-            side="left"
-            icon={<PanelLeft className="h-4 w-4" />}
-            className={`${iconButton} h-8 w-8 p-0`}
-          />
-        )}
 
         <SidebarTrigger
           side="right"

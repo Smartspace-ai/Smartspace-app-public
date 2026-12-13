@@ -1,6 +1,8 @@
 // src/ui/layout/SidebarLeft.tsx
 import { ComponentProps, useEffect, useRef } from 'react';
 
+import { useTeams } from '@/app/providers';
+
 import NewThreadButton from '@/ui/threads/NewThreadButton';
 import ThreadsList from '@/ui/threads/ThreadsList';
 import { WorkspaceSwitcher } from '@/ui/workspaces/WorkspaceSwitcher';
@@ -8,10 +10,11 @@ import { WorkspaceSwitcher } from '@/ui/workspaces/WorkspaceSwitcher';
 import { Sidebar, useSidebar } from '@/shared/ui/mui-compat/sidebar';
 
 import SidebarRail, { RAIL_WIDTH } from './SidebarRail';
-import SidebarUserHeader from './SidebarUserHeader';
+import SidebarUserHeader, { SidebarCollapseToggle } from './SidebarUserHeader';
 
 export default function SidebarLeft(props: ComponentProps<typeof Sidebar>) {
   const { leftOpen, isMobile } = useSidebar();
+  const { isInTeams } = useTeams();
   // Closed on desktop, the sidebar narrows to its rail rather than going. One
   // element narrows, so the chat beside it slides with it instead of jumping.
   const showFull = isMobile || leftOpen;
@@ -47,8 +50,18 @@ export default function SidebarLeft(props: ComponentProps<typeof Sidebar>) {
     >
       {showFull ? (
         <>
-          <SidebarUserHeader />
-          <WorkspaceSwitcher />
+          {/* Teams shows its own app identity, so there is no wordmark row
+              there; the toggle sits beside the workspace switcher instead. */}
+          {isInTeams ? (
+            <div className="pt-5">
+              <WorkspaceSwitcher action={<SidebarCollapseToggle />} />
+            </div>
+          ) : (
+            <>
+              <SidebarUserHeader />
+              <WorkspaceSwitcher />
+            </>
+          )}
 
           {/* Plain divs rather than `SidebarContent` / `SidebarFooter`: their
               default `p-2` / `gap-2` are emitted by both stylesheets in play

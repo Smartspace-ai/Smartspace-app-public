@@ -1,6 +1,7 @@
 // src/ui/workspaces/WorkspaceSwitcher.tsx
 import Skeleton from '@mui/material/Skeleton';
 import { ChevronDown } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { CircleInitials } from '@/shared/components/circle-initials';
 import {
@@ -13,7 +14,8 @@ import { Workspace } from '@smartspace/chat-ui';
 
 import { useWorkspaceSwitcherVm } from './WorkspaceSwitcher.vm';
 
-export function WorkspaceSwitcher() {
+/** `action` sits to the right of the switcher, on the same row. */
+export function WorkspaceSwitcher({ action }: { action?: ReactNode }) {
   const vm = useWorkspaceSwitcherVm();
 
   const buttonLabel = vm.activeError
@@ -25,7 +27,7 @@ export function WorkspaceSwitcher() {
     : '—';
 
   return (
-    <div className="px-5 pb-4">
+    <div className="flex items-center gap-2 px-5 pb-4">
       <Popover open={vm.open} onOpenChange={vm.setOpen}>
         <PopoverTrigger asChild>
           <button
@@ -37,7 +39,7 @@ export function WorkspaceSwitcher() {
             title={
               vm.activeError ? 'Active workspace failed to load' : undefined
             }
-            className={`flex w-full items-center justify-between overflow-hidden rounded-md border px-3 py-2.5 text-foreground transition-colors hover:border-primary/40 ${
+            className={`flex min-w-0 flex-1 items-center justify-between overflow-hidden rounded-md border px-3 py-2.5 text-foreground transition-colors hover:border-primary/40 ${
               vm.activeError
                 ? 'border-destructive/40 bg-destructive/10 text-destructive'
                 : 'border-border'
@@ -134,6 +136,7 @@ export function WorkspaceSwitcher() {
           )}
         </PopoverContent>
       </Popover>
+      {action}
     </div>
   );
 }
