@@ -42,12 +42,14 @@ export type {
   ChatContextIds,
   ChatIdentity,
   ChatProviderProps,
+  RequestRenderer,
 } from './platform/chat/ChatProvider';
 
 // Domain types consumers need to write a custom ChatService implementation.
 export type {
   Message,
   MessageContentItem,
+  MessageRequest,
   MessageValue,
 } from './domains/messages/model';
 export { MessageValueType } from './domains/messages/enums';

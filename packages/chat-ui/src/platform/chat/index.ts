@@ -4,9 +4,11 @@ export {
   useChatContext,
   useChatIdentity,
   useChatService,
+  useRequestRenderer,
 } from './ChatProvider';
 export type {
   ChatContextIds,
   ChatIdentity,
   ChatProviderProps,
+  RequestRenderer,
 } from './ChatProvider';

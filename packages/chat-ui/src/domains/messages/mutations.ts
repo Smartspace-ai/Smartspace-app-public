@@ -1,8 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { useChatIdentity, useChatService } from '@/platform/chat';
-
+import {
+  useChatContext,
+  useChatIdentity,
+  useChatService,
+} from '@/platform/chat';
 
 import { FileInfo } from '@/domains/files';
 import {
@@ -299,4 +302,92 @@ export function useAddInputToMessage() {
   return {
     addInputToMessageMutation,
   };
+}
+
+type AnswerRequestArgs = {
+  threadId: string;
+  messageId: string;
+  valueId: string;
+  value: unknown;
+  /** The request's own channels: its answer is matched back to it by them. */
+  channels: Record<string, number>;
+};
+
+/** Answers a waiting `_request` output, which lets its turn carry on. */
+export function useAnswerRequest() {
+  const qc = useQueryClient();
+  const { workspaceId } = useChatContext();
+  const { userId, displayName: userName } = useChatIdentity();
+  const service = useChatService();
+
+  return useMutation<
+    Message,
+    Error,
+    AnswerRequestArgs,
+    { previousMessages: Message[] }
+  >({
+    onMutate: async ({ threadId, messageId, value, channels }) => {
+      await qc.cancelQueries({ queryKey: messagesKeys.list(threadId) });
+      const previousMessages =
+        qc.getQueryData<Message[]>(messagesKeys.list(threadId)) ?? [];
+
+      // The answer shows at once, so the request cannot be answered twice.
+      qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
+        old.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                values: [
+                  ...(m.values ?? []),
+                  {
+                    id: `temp-${randomUUID()}-answer`,
+                    type: MessageValueType.INPUT,
+                    name: '_request',
+                    value,
+                    channels,
+                    createdAt: new Date(),
+                    createdBy: userName || 'You',
+                    createdByUserId: userId ?? undefined,
+                  },
+                ],
+              }
+            : m
+        )
+      );
+
+      // The turn carries on now. Show it as running at once: the server's own
+      // word for it arrives over SignalR and can lag.
+      setThreadOptimisticRunning(qc, threadId, true);
+
+      return { previousMessages };
+    },
+    mutationFn: ({ messageId, valueId, value }) => {
+      if (!service.answerRequest)
+        throw new Error('This chat cannot answer a request');
+      return service.answerRequest({ messageId, valueId, value });
+    },
+    onSuccess: (message, { threadId }) => {
+      qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
+        reconcileWithMessage(old, message, 'replace')
+      );
+    },
+    onError: (_e, { threadId }, context) => {
+      if (context) {
+        qc.setQueryData<Message[]>(
+          messagesKeys.list(threadId),
+          context.previousMessages
+        );
+      }
+      toast.error('Failed to continue');
+    },
+    // The answer's response ends when the turn does, or when the answer was
+    // refused. Either way the thread itself now says whether it is running.
+    onSettled: (_m, _e, { threadId }) => {
+      setThreadOptimisticRunning(qc, threadId, false);
+      return qc.invalidateQueries({
+        queryKey: threadsKeys.detail(workspaceId, threadId),
+      });
+    },
+    retry: false,
+  });
 }

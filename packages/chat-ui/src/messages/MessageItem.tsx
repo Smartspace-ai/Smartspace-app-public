@@ -9,7 +9,7 @@ import {
   ReactNode,
 } from 'react';
 
-import { useChatContext } from '@/platform/chat';
+import { useChatContext, useChatIdentity } from '@/platform/chat';
 
 import { FileInfo } from '@/domains/files';
 import { useThreadCost } from '@/domains/flowruns/queries';
@@ -34,6 +34,7 @@ import { MessageBubble, type MessageBubbleProps } from './MessageBubble';
 import { MessageCost } from './MessageCost';
 import { MessageErrorDetails } from './MessageErrorDetails';
 import { MessageReasoning } from './MessageReasoning';
+import { MessageRequestItem } from './MessageRequestItem';
 import type { MessageResponseSource } from './MessageSources';
 import { ThinkingSection } from './ThinkingSection';
 
@@ -48,6 +49,8 @@ interface MessageItemProps {
    * would render as a permanent row below the response.
    */
   isLive?: boolean;
+  /** True for the most recent message in the thread, running or not. */
+  isLastMessage?: boolean;
 }
 
 /** shallow-enough equality for small channel maps like { stream: 0 } */
@@ -158,8 +161,10 @@ function isResponseEnvelope(keys: string[]): boolean {
 export const MessageItem: FC<MessageItemProps> = ({
   message,
   isLive = false,
+  isLastMessage = false,
 }) => {
   const { workspaceId, threadId } = useChatContext();
+  const { userId } = useChatIdentity();
   const { data: workspace } = useWorkspace(workspaceId);
   const chatbotName = getChatbotName(workspace?.name);
   const { addInputToMessageMutation } = useAddInputToMessage();
@@ -403,6 +408,48 @@ export const MessageItem: FC<MessageItemProps> = ({
           hasOutputContent = true;
         }
         // do not mark groupOpen; this stands alone
+        break;
+      }
+
+      case '_request': {
+        // The run is waiting on the person. The host draws the request; with
+        // no host renderer, the request's own sentence shows as a reply.
+        if (v.type !== MessageValueType.INPUT) {
+          if (groupOpen) flush(v.type);
+          const text = (v.value as Record<string, unknown> | null)?.message;
+          bubbles.push(
+            <MessageRequestItem
+              key={`request-${message.id ?? 'msg'}-${keyCounter++}`}
+              messageId={message.id ?? ''}
+              request={v}
+              answer={values.find(
+                (u) =>
+                  u.name === '_request' &&
+                  u.type === MessageValueType.INPUT &&
+                  channelsEqual(u.channels, v.channels)
+              )}
+              isLastMessage={isLastMessage}
+              canAnswer={!!userId && userId === message.createdByUserId}
+              fallback={
+                typeof text === 'string' && text ? (
+                  <MessageBubble
+                    createdBy={v.createdBy}
+                    createdByUserId={v.createdByUserId}
+                    createdAt={v.createdAt}
+                    type={v.type}
+                    content={[{ text }]}
+                    files={[]}
+                    sources={[]}
+                    chatbotName={chatbotName}
+                    userOutput={null}
+                    userInput={null}
+                  />
+                ) : null
+              }
+            />
+          );
+          hasOutputContent = true;
+        }
         break;
       }
 
