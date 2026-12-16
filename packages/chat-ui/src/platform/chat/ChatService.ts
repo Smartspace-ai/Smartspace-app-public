@@ -1,5 +1,5 @@
 import type { FileInfo, FileScope } from '@/domains/files/model';
-import type { FlowRunVariables } from '@/domains/flowruns/model';
+import type { FlowRunVariables, ThreadCost } from '@/domains/flowruns/model';
 import type { Message, MessageContentItem } from '@/domains/messages/model';
 import type { Model } from '@/domains/models/model';
 import type { SpeechConfig, SpeechToken } from '@/domains/speech/model';
@@ -42,13 +42,28 @@ export interface ChatService {
   /**
    * Submit a structured input (e.g. form values) to an existing message. The
    * server streams `IAsyncEnumerable<Message>`; the last successfully parsed
-   * frame is returned.
+   * frame is returned. Call `onStarted` once the server has accepted the input
+   * and the turn is running.
    */
   addInputToMessage(args: {
     messageId: string;
     name: string;
     value: unknown;
     channels: Record<string, number> | null;
+    onStarted?: () => void;
+  }): Promise<Message>;
+
+  /**
+   * Answer a waiting `_request` output by its value id. Streams as
+   * `addInputToMessage` does. Optional so existing service implementations
+   * keep compiling: without it a request cannot be answered. Call `onStarted`
+   * once the server has accepted the answer and the turn is running.
+   */
+  answerRequest?(args: {
+    messageId: string;
+    valueId: string;
+    value: unknown;
+    onStarted?: () => void;
   }): Promise<Message>;
 
   uploadFiles(
@@ -106,6 +121,12 @@ export interface ChatService {
    * compiling — the composer only shows a Stop button when it is provided.
    */
   cancelFlowRun?(flowRunId: string): Promise<void>;
+
+  /**
+   * The thread's estimated LLM cost, in total and per message. Optional so
+   * existing service implementations keep compiling: without it no cost shows.
+   */
+  fetchThreadCost?(threadId: string): Promise<ThreadCost>;
 
   /**
    * Speech-to-text (composer dictation). Both are optional so existing

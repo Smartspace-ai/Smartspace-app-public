@@ -53,7 +53,7 @@ const allowed: Record<string, { count: number; reason: string }> = {
   'src/domains/messages/service.ts': {
     count: 3,
     reason:
-      'fetchAuthed: /messages/{id}/values and /MessageThreads/{id}/messages/stream stream (SSE), which the generated client cannot read. POST /Messages/start is plain JSON: messagesStartThreadMessage exists, not moved yet',
+      'fetchAuthed: /messages/{id}/values, /messages/{id}/values/{valueId}/answer and /MessageThreads/{id}/messages/stream stream (SSE), which the generated client cannot read. POST /Messages/start is plain JSON: messagesStartThreadMessage exists, not moved yet',
   },
   'packages/chat-ui/src/messages/smartCopy.ts': {
     count: 1,

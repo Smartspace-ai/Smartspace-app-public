@@ -18,6 +18,25 @@ export type MessageValue = {
   createdByUserId?: string | null;
 };
 
+/**
+ * A `_request` output: the run is waiting on the person for something done
+ * outside the conversation, such as connecting a tool.
+ */
+export type MessageRequest = {
+  /** What the flow asked for, as it sent it. Its `kind` names the sort of request. */
+  value: unknown;
+  /** `expired` once a later message exists: only the latest turn can carry on. */
+  state: 'waiting' | 'answered' | 'expired';
+  /** The answer given, once there is one. */
+  answer?: unknown;
+  /** True only for the message's sender. Everyone else sees the request read-only. */
+  canAnswer: boolean;
+  createdAt: Date;
+  isAnswering: boolean;
+  /** Answers the request, which lets the waiting turn carry on. */
+  submit: (value: unknown) => void;
+};
+
 export type Message = {
   id?: string | null;
   createdAt: Date;

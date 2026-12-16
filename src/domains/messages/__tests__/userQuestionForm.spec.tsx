@@ -42,6 +42,7 @@ const workspace = {
   name: 'User Questions',
   tags: [],
   showSources: false,
+  showPricing: false,
   dataSpaces: [],
   favorited: false,
   summary: '',

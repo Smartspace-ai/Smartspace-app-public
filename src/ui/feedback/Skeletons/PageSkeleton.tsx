@@ -5,15 +5,17 @@
 
 import { Box, Skeleton, useTheme } from '@mui/material';
 
+import { RAIL_WIDTH } from '@/ui/layout/SidebarRail';
+
 import { useSidebar } from '@/shared/ui/mui-compat/sidebar';
 
 export function PageSkeleton() {
   const theme = useTheme();
   const s = theme.spacing;
   // Match the real shell: on a phone the thread list is a closed drawer, and
-  // on a desktop the user may have collapsed it.
+  // on a desktop the user may have collapsed it to its rail.
   const { isMobile, leftOpen } = useSidebar();
-  const showSidebar = !isMobile && leftOpen;
+  const showSidebar = !isMobile;
 
   return (
     <Box
@@ -29,7 +31,8 @@ export function PageSkeleton() {
         sx={{
           display: showSidebar ? 'flex' : 'none',
           // 300px, the real sidebar's SIDEBAR_WIDTH in mui-compat/sidebar.tsx.
-          width: s(37.5),
+          width: leftOpen ? s(37.5) : RAIL_WIDTH,
+          alignItems: leftOpen ? 'stretch' : 'center',
           flexShrink: 0,
           borderRight: 1,
           borderColor: 'divider',

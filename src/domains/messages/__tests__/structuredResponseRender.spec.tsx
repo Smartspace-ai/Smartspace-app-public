@@ -34,6 +34,7 @@ const workspace = {
   name: 'Research',
   tags: [],
   showSources: false,
+  showPricing: false,
   dataSpaces: [],
   favorited: false,
   summary: '',

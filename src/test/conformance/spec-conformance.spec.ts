@@ -12,8 +12,12 @@ import {
   mapCommentDtoToModel,
   mapCommentsDtoToModels,
 } from '@/domains/comments/mapper';
+import { mapMyConnectionDtoToModel } from '@/domains/connections/mapper';
 import { coerceFileUploadResponse } from '@/domains/files/service';
-import { mapFlowRunVariablesDtoToModel } from '@/domains/flowruns/mapper';
+import {
+  mapFlowRunVariablesDtoToModel,
+  mapInvocationsToThreadCost,
+} from '@/domains/flowruns/mapper';
 import {
   coerceMessageDto,
   coerceMessageValueDto,
@@ -457,6 +461,19 @@ const cases: ConformanceCase[] = [
     },
   }),
 
+  // connections — fetchMyConnections
+  conformanceCase({
+    name: 'connections: mine (myConnectionsGetMyConnectionsResponse)',
+    schema: ChatZod.myConnectionsGetMyConnectionsResponse,
+    run: (payload) => {
+      const parsed = parseOrThrow(
+        ChatZod.myConnectionsGetMyConnectionsResponse,
+        payload
+      );
+      return parsed.map(mapMyConnectionDtoToModel);
+    },
+  }),
+
   // files — getFileInfo
   conformanceCase({
     name: 'files: info (filesGetFileInfoResponse)',
@@ -491,6 +508,19 @@ const cases: ConformanceCase[] = [
         payload
       );
       return mapFlowRunVariablesDtoToModel(parsed);
+    },
+  }),
+
+  // flowruns — fetchThreadCost
+  conformanceCase({
+    name: 'flowruns: invocations (flowRunsGetInvocationsResponse)',
+    schema: ChatZod.flowRunsGetInvocationsResponse,
+    run: (payload) => {
+      const parsed = parseOrThrow(
+        ChatZod.flowRunsGetInvocationsResponse,
+        payload
+      );
+      return mapInvocationsToThreadCost(parsed);
     },
   }),
 

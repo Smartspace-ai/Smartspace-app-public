@@ -6,10 +6,12 @@ import {
 import {
   cancelFlowRun as flowrunsCancelFlowRun,
   fetchFlowRunVariables as flowrunsFetchFlowRunVariables,
+  fetchThreadCost as flowrunsFetchThreadCost,
   updateFlowRunVariable as flowrunsUpdateFlowRunVariable,
 } from '@/domains/flowruns/service';
 import {
   addInputToMessage as messagesAddInputToMessage,
+  answerMessageRequest as messagesAnswerMessageRequest,
   fetchMessages as messagesFetchMessages,
   postMessage as messagesPostMessage,
 } from '@/domains/messages/service';
@@ -54,6 +56,8 @@ export function createDefaultChatService(): ChatService {
 
     addInputToMessage: (args) => messagesAddInputToMessage(args),
 
+    answerRequest: (args) => messagesAnswerMessageRequest(args),
+
     uploadFiles: (files, scope, onFileUploaded, onChunkUploaded) =>
       filesUploadFiles(files, scope, onFileUploaded, onChunkUploaded),
 
@@ -79,6 +83,8 @@ export function createDefaultChatService(): ChatService {
     fetchModels: (opts) => modelsFetchModels(opts),
 
     cancelFlowRun: (flowRunId) => flowrunsCancelFlowRun(flowRunId),
+
+    fetchThreadCost: (threadId) => flowrunsFetchThreadCost(threadId),
 
     getSpeechConfig: () => speechFetchSpeechConfig(),
 

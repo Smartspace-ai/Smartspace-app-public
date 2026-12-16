@@ -34,6 +34,7 @@ const workspaceWith = (
     name: 'Contract Review',
     tags: [],
     showSources: false,
+    showPricing: false,
     dataSpaces: [],
     favorited: false,
     summary: '',

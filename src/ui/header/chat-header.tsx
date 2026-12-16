@@ -4,6 +4,7 @@ import Tooltip from '@mui/material/Tooltip';
 import {
   ChevronDown,
   Database,
+  KeyRound,
   LogOut,
   MessageSquare,
   Moon,
@@ -21,6 +22,7 @@ import { useRouteIds } from '@/platform/routing/RouteIdsProvider';
 import { useThreadUsers } from '@/domains/thread-users';
 import { useActiveUser } from '@/domains/users';
 
+import { YourConnectionsDialog } from '@/ui/connections/YourConnectionsDialog';
 import { ThreadRenameModal } from '@/ui/threads/ThreadRenameModal';
 
 import {
@@ -42,6 +44,7 @@ import { useThread, useWorkspace } from '@smartspace/chat-ui';
 
 import { AddUsersToThreadDialog } from './add-users-dialog';
 import { NotificationPanel } from './notifications-panel';
+import { ThreadCost } from './thread-cost';
 
 /** 32px round icon buttons, matching the reference header's action row. */
 const iconButton =
@@ -58,12 +61,13 @@ export function ChatHeader() {
   } = useWorkspace(workspaceId);
   const { data: activeThread } = useThread({ workspaceId, threadId });
   const { data: threadUsers } = useThreadUsers(threadId);
-  const { rightOpen } = useSidebar();
+  const { rightOpen, isMobile } = useSidebar();
   const { isDark, hostControlled, toggle: toggleTheme } = useColorScheme();
   const activeUser = useActiveUser();
   const { instance } = useMsal();
   const [addUsersOpen, setAddUsersOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
   const canAddUsers = !!workspaceId && !!threadId;
   const canRename = !!activeThread && !workspaceError;
 
@@ -88,6 +92,17 @@ export function ChatHeader() {
 
   return (
     <header className="ss-chat__header flex h-14 shrink-0 items-center gap-4 border-b border-border/60 px-6 max-sm:gap-2 max-sm:px-4">
+      {/* On desktop the sidebar carries its own toggle, open or collapsed to
+          its rail; on mobile it is a sheet, opened from here. It leads the
+          header so it sits on the left, where the desktop toggle is. */}
+      {isMobile && (
+        <SidebarTrigger
+          side="left"
+          icon={<PanelLeft className="h-4 w-4" />}
+          className={`${iconButton} -ml-2 h-8 w-8 shrink-0 p-0`}
+        />
+      )}
+
       {/* Title + participants */}
       <div className="min-w-0 flex-1">
         {workspaceLoading && !activeThread ? (
@@ -199,11 +214,7 @@ export function ChatHeader() {
 
       {/* Actions */}
       <div className="flex shrink-0 items-center gap-0.5">
-        <SidebarTrigger
-          side="left"
-          icon={<PanelLeft className="h-4 w-4" />}
-          className={`${iconButton} h-8 w-8 p-0`}
-        />
+        <ThreadCost workspaceId={workspaceId} threadId={threadId} />
 
         <SidebarTrigger
           side="right"
@@ -265,6 +276,14 @@ export function ChatHeader() {
             )}
             <button
               type="button"
+              onClick={() => setConnectionsOpen(true)}
+              className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-primary"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Your connections
+            </button>
+            <button
+              type="button"
               onClick={handleLogout}
               className="flex items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-primary"
             >
@@ -274,6 +293,11 @@ export function ChatHeader() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <YourConnectionsDialog
+        open={connectionsOpen}
+        onClose={() => setConnectionsOpen(false)}
+      />
 
       {activeThread && (
         <ThreadRenameModal

@@ -341,7 +341,11 @@ export function MessageList({
                       the same section tool statuses render into, and only that
                       component knows whether the answer has started printing.
                       `isLive` is the gate. */}
-                  <MessageItem message={message} isLive={isLive} />
+                  <MessageItem
+                    message={message}
+                    isLive={isLive}
+                    isLastMessage={isLastMessage}
+                  />
 
                   <div ref={messagesEndRef} className="h-1" />
                 </div>

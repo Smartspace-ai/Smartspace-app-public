@@ -1,8 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { useChatIdentity, useChatService } from '@/platform/chat';
-
+import {
+  useChatContext,
+  useChatIdentity,
+  useChatService,
+} from '@/platform/chat';
 
 import { FileInfo } from '@/domains/files';
 import {
@@ -225,22 +228,21 @@ type AddInputArgs = {
 
 export function useAddInputToMessage() {
   const qc = useQueryClient();
+  const { workspaceId } = useChatContext();
   const { userId, displayName: userName } = useChatIdentity();
   const service = useChatService();
 
   const addInputToMessageMutation = useMutation<
-    Message,
+    Message | null,
     Error,
     AddInputArgs,
-    { previousMessages: Message[] }
+    { inputId: string }
   >({
     onMutate: async ({ threadId, messageId, name, value, channels }) => {
       // Cancel in-flight refetches so they don't overwrite the optimistic patch.
       await qc.cancelQueries({ queryKey: messagesKeys.list(threadId) });
 
-      // Snapshot before mutating — used for rollback.
-      const previousMessages =
-        qc.getQueryData<Message[]>(messagesKeys.list(threadId)) ?? [];
+      const inputId = `temp-${randomUUID()}-add`;
 
       // Apply optimistic patch.
       qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
@@ -251,7 +253,7 @@ export function useAddInputToMessage() {
                 values: [
                   ...(m.values ?? []),
                   {
-                    id: `temp-${randomUUID()}-add`,
+                    id: inputId,
                     type: MessageValueType.INPUT,
                     name,
                     value,
@@ -266,32 +268,69 @@ export function useAddInputToMessage() {
         )
       );
 
-      return { previousMessages };
+      // Show the turn as running until the server confirms it, below.
+      setThreadOptimisticRunning(qc, threadId, true);
+
+      return { inputId };
     },
     mutationFn: async ({ threadId, messageId, name, value, channels }) => {
       if (!threadId) throw new Error('Thread ID is required');
 
-      return await service.addInputToMessage({
-        messageId,
-        name,
-        value,
-        channels,
-      });
+      let started = false;
+      try {
+        return await service.addInputToMessage({
+          messageId,
+          name,
+          value,
+          channels,
+          // The server sends no thread update when an answered turn starts,
+          // only when it ends. Writing it here opens the thread's live stream.
+          onStarted: () => {
+            started = true;
+            qc.setQueryData<MessageThread>(
+              threadsKeys.detail(workspaceId, threadId),
+              (old) => (old ? { ...old, isFlowRunning: true } : old)
+            );
+            setThreadOptimisticRunning(qc, threadId, false);
+          },
+        });
+      } catch (err) {
+        // Lost the response after the input was accepted. It is stored and the
+        // turn usually carries on, so this is not a failed input.
+        if (started) return null;
+        throw err;
+      }
     },
     onSuccess: (message, { threadId }) => {
+      if (!message) return;
       qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
         reconcileWithMessage(old, message, 'replace')
       );
     },
-    onError: (_e, { threadId }, context) => {
-      // Restore the pre-mutation snapshot.
-      if (context) {
-        qc.setQueryData<Message[]>(
-          messagesKeys.list(threadId),
-          context.previousMessages
-        );
-      }
+    // Take back only this input: the list may have changed since.
+    onError: (_e, { threadId, messageId }, context) => {
+      qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
+        old.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                values: m.values?.filter((v) => v.id !== context?.inputId),
+              }
+            : m
+        )
+      );
       toast.error('There was an error posting your form input');
+    },
+    // The response ends when the turn does, or when the input was refused.
+    // Either way the thread itself now says whether it is running.
+    onSettled: (message, _e, { threadId }) => {
+      setThreadOptimisticRunning(qc, threadId, false);
+      // Null: the response was lost, so the messages come from the server too.
+      if (message === null)
+        qc.invalidateQueries({ queryKey: messagesKeys.list(threadId) });
+      return qc.invalidateQueries({
+        queryKey: threadsKeys.detail(workspaceId, threadId),
+      });
     },
     retry: false,
   });
@@ -299,4 +338,121 @@ export function useAddInputToMessage() {
   return {
     addInputToMessageMutation,
   };
+}
+
+type AnswerRequestArgs = {
+  threadId: string;
+  messageId: string;
+  valueId: string;
+  value: unknown;
+  /** The request's own channels: its answer is matched back to it by them. */
+  channels: Record<string, number>;
+};
+
+/** Answers a waiting `_request` output, which lets its turn carry on. */
+export function useAnswerRequest() {
+  const qc = useQueryClient();
+  const { workspaceId } = useChatContext();
+  const { userId, displayName: userName } = useChatIdentity();
+  const service = useChatService();
+
+  return useMutation<
+    Message | null,
+    Error,
+    AnswerRequestArgs,
+    { answerId: string }
+  >({
+    onMutate: async ({ threadId, messageId, value, channels }) => {
+      await qc.cancelQueries({ queryKey: messagesKeys.list(threadId) });
+      const answerId = `temp-${randomUUID()}-answer`;
+
+      // The answer shows at once, so the request cannot be answered twice.
+      qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
+        old.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                values: [
+                  ...(m.values ?? []),
+                  {
+                    id: answerId,
+                    type: MessageValueType.INPUT,
+                    name: '_request',
+                    value,
+                    channels,
+                    createdAt: new Date(),
+                    createdBy: userName || 'You',
+                    createdByUserId: userId ?? undefined,
+                  },
+                ],
+              }
+            : m
+        )
+      );
+
+      // Show the turn as running until the server confirms it, below.
+      setThreadOptimisticRunning(qc, threadId, true);
+
+      return { answerId };
+    },
+    mutationFn: async ({ threadId, messageId, valueId, value }) => {
+      if (!service.answerRequest)
+        throw new Error('This chat cannot answer a request');
+      let started = false;
+      try {
+        return await service.answerRequest({
+          messageId,
+          valueId,
+          value,
+          // The server sends no thread update when an answered turn starts,
+          // only when it ends. Writing it here opens the thread's live stream.
+          onStarted: () => {
+            started = true;
+            qc.setQueryData<MessageThread>(
+              threadsKeys.detail(workspaceId, threadId),
+              (old) => (old ? { ...old, isFlowRunning: true } : old)
+            );
+            setThreadOptimisticRunning(qc, threadId, false);
+          },
+        });
+      } catch (err) {
+        // Lost the response after the answer was accepted. It is stored and the
+        // turn usually carries on, so this is not a failed answer.
+        if (started) return null;
+        throw err;
+      }
+    },
+    onSuccess: (message, { threadId }) => {
+      if (!message) return;
+      qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
+        reconcileWithMessage(old, message, 'replace')
+      );
+    },
+    // Take back only the answer: the list may have changed since.
+    onError: (_e, { threadId, messageId }, context) => {
+      qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
+        old.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                values: m.values?.filter((v) => v.id !== context?.answerId),
+              }
+            : m
+        )
+      );
+      toast.error('Failed to continue');
+    },
+    // The answer's response ends when the turn does, or when the answer was
+    // refused. Either way the thread itself now says whether it is running.
+    onSettled: (message, _e, { threadId }) => {
+      setThreadOptimisticRunning(qc, threadId, false);
+      // Null: the response was lost, so the messages come from the server too.
+      if (message === null)
+        qc.invalidateQueries({ queryKey: messagesKeys.list(threadId) });
+      return qc.invalidateQueries({
+        queryKey: threadsKeys.detail(workspaceId, threadId),
+      });
+    },
+    retry: false,
+  });
 }

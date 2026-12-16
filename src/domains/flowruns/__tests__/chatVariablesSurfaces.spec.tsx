@@ -30,6 +30,7 @@ const workspaceWith = (variables: Vars) =>
     name: 'Ops',
     tags: [],
     showSources: false,
+    showPricing: false,
     dataSpaces: [],
     favorited: false,
     summary: '',

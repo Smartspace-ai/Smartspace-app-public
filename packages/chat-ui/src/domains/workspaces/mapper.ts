@@ -67,6 +67,7 @@ export function mapWorkspaceDtoToModel(dto: WorkspaceDto): Workspace {
     name: dto.name ?? '',
     tags: dto.tags ?? [],
     showSources: truthy(dto.showSources),
+    showPricing: truthy(dto.showPricing),
     dataSpaces: Array.isArray(dto.dataSpaces) ? dto.dataSpaces : [],
 
     createdByUserId: dto.createdByUserId ?? undefined,
