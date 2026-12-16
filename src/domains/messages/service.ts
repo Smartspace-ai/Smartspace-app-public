@@ -126,25 +126,30 @@ export async function addInputToMessage({
 
 // Answer a waiting `_request` output by its value id. The server works out the
 // input's name and channels from the stored request, checks the caller is the
-// message's sender, and streams as `/values` does.
+// message's sender, and streams as `/values` does. The first frame means the
+// answer is stored and the turn is running.
 export async function answerMessageRequest({
   messageId,
   valueId,
   value,
+  onStarted,
 }: {
   messageId: string;
   valueId: string;
   value: unknown;
+  onStarted?: () => void;
 }): Promise<Message> {
   return postAndReadLastMessage(
     `/messages/${messageId}/values/${valueId}/answer`,
-    { value }
+    { value },
+    onStarted
   );
 }
 
 async function postAndReadLastMessage(
   path: string,
-  body: unknown
+  body: unknown,
+  onFirstMessage?: () => void
 ): Promise<Message> {
   const response = await fetchAuthed(path, {
     method: 'POST',
@@ -169,9 +174,11 @@ async function postAndReadLastMessage(
     try {
       const parsed = JSON.parse(frame.data) as Record<string, unknown>;
       coerceMessageDto(parsed);
-      last = mapMessageDtoToModel(
+      const message = mapMessageDtoToModel(
         preserveErrorCodes(parsed, messageDtoSchema.parse(parsed))
       );
+      if (!last) onFirstMessage?.();
+      last = message;
     } catch {
       // Ignore malformed/partial frames; the next frame will bring fresh state.
     }

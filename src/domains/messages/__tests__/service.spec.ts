@@ -291,13 +291,16 @@ describe('messages service', () => {
     ) as unknown as typeof fetch;
     globalThis.fetch = fetchMock;
 
+    const onStarted = vi.fn();
     const result = await answerMessageRequest({
       messageId: 'm1',
       valueId: 'v9',
       value: { connected: true },
+      onStarted,
     });
 
     expect(result.id).toBe('m1');
+    expect(onStarted).toHaveBeenCalledTimes(1);
     const [rawUrl, init] = (fetchMock as unknown as ReturnType<typeof vi.fn>)
       .mock.calls[0] as [string, RequestInit];
     expect(rawUrl).toBe('https://api.test/messages/m1/values/v9/answer');
@@ -311,13 +314,16 @@ describe('messages service', () => {
     globalThis.fetch = vi.fn(
       async () => new Response('expired', { status: 409 })
     ) as typeof fetch;
+    const onStarted = vi.fn();
 
     await expect(
       answerMessageRequest({
         messageId: 'm1',
         valueId: 'v9',
         value: { connected: true },
+        onStarted,
       })
     ).rejects.toThrow(/status 409/);
+    expect(onStarted).not.toHaveBeenCalled();
   });
 });

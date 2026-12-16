@@ -321,15 +321,14 @@ export function useAnswerRequest() {
   const service = useChatService();
 
   return useMutation<
-    Message,
+    Message | null,
     Error,
     AnswerRequestArgs,
-    { previousMessages: Message[] }
+    { answerId: string }
   >({
     onMutate: async ({ threadId, messageId, value, channels }) => {
       await qc.cancelQueries({ queryKey: messagesKeys.list(threadId) });
-      const previousMessages =
-        qc.getQueryData<Message[]>(messagesKeys.list(threadId)) ?? [];
+      const answerId = `temp-${randomUUID()}-answer`;
 
       // The answer shows at once, so the request cannot be answered twice.
       qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
@@ -340,7 +339,7 @@ export function useAnswerRequest() {
                 values: [
                   ...(m.values ?? []),
                   {
-                    id: `temp-${randomUUID()}-answer`,
+                    id: answerId,
                     type: MessageValueType.INPUT,
                     name: '_request',
                     value,
@@ -355,35 +354,65 @@ export function useAnswerRequest() {
         )
       );
 
-      // The turn carries on now. Show it as running at once: the server's own
-      // word for it arrives over SignalR and can lag.
+      // Show the turn as running until the server confirms it, below.
       setThreadOptimisticRunning(qc, threadId, true);
 
-      return { previousMessages };
+      return { answerId };
     },
-    mutationFn: ({ messageId, valueId, value }) => {
+    mutationFn: async ({ threadId, messageId, valueId, value }) => {
       if (!service.answerRequest)
         throw new Error('This chat cannot answer a request');
-      return service.answerRequest({ messageId, valueId, value });
+      let started = false;
+      try {
+        return await service.answerRequest({
+          messageId,
+          valueId,
+          value,
+          // The server sends no thread update when an answered turn starts,
+          // only when it ends. Writing it here opens the thread's live stream.
+          onStarted: () => {
+            started = true;
+            qc.setQueryData<MessageThread>(
+              threadsKeys.detail(workspaceId, threadId),
+              (old) => (old ? { ...old, isFlowRunning: true } : old)
+            );
+            setThreadOptimisticRunning(qc, threadId, false);
+          },
+        });
+      } catch (err) {
+        // Lost the response after the answer was accepted: the turn carries on
+        // without us, so this is not a failed answer.
+        if (started) return null;
+        throw err;
+      }
     },
     onSuccess: (message, { threadId }) => {
+      if (!message) return;
       qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
         reconcileWithMessage(old, message, 'replace')
       );
     },
-    onError: (_e, { threadId }, context) => {
-      if (context) {
-        qc.setQueryData<Message[]>(
-          messagesKeys.list(threadId),
-          context.previousMessages
-        );
-      }
+    // Take back only the answer: the list may have changed since.
+    onError: (_e, { threadId, messageId }, context) => {
+      qc.setQueryData<Message[]>(messagesKeys.list(threadId), (old = []) =>
+        old.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                values: m.values?.filter((v) => v.id !== context?.answerId),
+              }
+            : m
+        )
+      );
       toast.error('Failed to continue');
     },
     // The answer's response ends when the turn does, or when the answer was
     // refused. Either way the thread itself now says whether it is running.
-    onSettled: (_m, _e, { threadId }) => {
+    onSettled: (message, _e, { threadId }) => {
       setThreadOptimisticRunning(qc, threadId, false);
+      // Null: the response was lost, so the messages come from the server too.
+      if (message === null)
+        qc.invalidateQueries({ queryKey: messagesKeys.list(threadId) });
       return qc.invalidateQueries({
         queryKey: threadsKeys.detail(workspaceId, threadId),
       });

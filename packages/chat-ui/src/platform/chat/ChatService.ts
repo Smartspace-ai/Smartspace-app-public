@@ -54,12 +54,14 @@ export interface ChatService {
   /**
    * Answer a waiting `_request` output by its value id. Streams as
    * `addInputToMessage` does. Optional so existing service implementations
-   * keep compiling: without it a request cannot be answered.
+   * keep compiling: without it a request cannot be answered. Call `onStarted`
+   * once the server has accepted the answer and the turn is running.
    */
   answerRequest?(args: {
     messageId: string;
     valueId: string;
     value: unknown;
+    onStarted?: () => void;
   }): Promise<Message>;
 
   uploadFiles(
