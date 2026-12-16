@@ -3,7 +3,7 @@
 #
 # On every push to `develop`:
 #   1. Hard-resets `release/next` to develop's HEAD
-#   2. Merges `main` in (auto-resolves dependency-pin conflicts in favor of develop)
+#   2. Merges `main` in, keeping develop's files (so it cannot conflict)
 #   3. Pins @smartspace/api-client to the exact `main`-channel version — the
 #      candidate SDK (app-api `main`) — across every workspace manifest
 #   4. Force-pushes `release/next`
@@ -76,34 +76,11 @@ jobs:
 
       - name: Merge main into release/next
         run: |
-          if git merge origin/main --no-edit -m "Merge main into release/next"; then
-            echo "Clean merge — no SDK-pin conflict to resolve."
-            exit 0
-          fi
-
-          # Conflict. Only auto-resolve SDK-pin files; bail on anything else
-          # so a human notices the unexpected change.
-          UNMERGED=$(git diff --name-only --diff-filter=U)
-          echo "Unmerged paths:"
-          echo "$UNMERGED"
-
-          UNKNOWN=$(echo "$UNMERGED" | grep -vE '^(package\.json|pnpm-lock\.yaml)$' || true)
-          if [ -n "$UNKNOWN" ]; then
-            echo "::error::Merge conflicts outside SDK-pin files; manual resolution required."
-            echo "$UNKNOWN"
-            git merge --abort
-            exit 1
-          fi
-
-          # Keep develop's side of any dependency-pin conflict; the next step
-          # re-pins @smartspace/api-client to the `main`-channel SDK regardless.
-          git checkout --ours -- package.json pnpm-lock.yaml
-
-          # Reconcile the lockfile to package.json after taking 'ours'.
-          # --ignore-scripts: lockfile-only; don't run package build scripts here.
-          pnpm install --no-frozen-lockfile --ignore-scripts
-          git add package.json pnpm-lock.yaml
-          git commit --no-edit
+          # `-s ours` records main as a parent and ignores its files, so there is
+          # nothing to conflict, even after a release was squashed. develop is the
+          # source of truth: a change made only on main is undone by the next
+          # release, so land it on develop too.
+          git merge -s ours origin/main --no-edit -m "Merge main into release/next (keep develop's files)"
 
       - name: Pin @smartspace/api-client to the `main`-channel (candidate) SDK
         run: |
@@ -180,14 +157,16 @@ jobs:
             --body-file - <<'EOF'
           Standing release PR. Auto-updated on every push to `develop`.
 
-          **Merging this PR releases whatever is currently on `develop` to `main`.**
+          **Merging this PR releases whatever is currently on `develop` to `main`.** A change made only on `main` is undone, so land it on `develop` too.
+
+          **Use "Create a merge commit", not squash.** After a squash, the next release PR lists this one's commits again.
 
           ## How this works
 
           [`update-release-next.yml`](.github/workflows/update-release-next.yml) runs on every push to `develop`:
 
           1. Resets `release/next` to develop's HEAD
-          2. Merges `main` in
+          2. Merges `main` in, keeping develop's files
           3. Pins `@smartspace/api-client` to the exact `main`-channel SDK (the candidate matching app-api `main`)
           4. Force-pushes `release/next`
 
@@ -199,14 +178,7 @@ jobs:
 
           ## If auto-sync fails
 
-          The workflow opens an issue tagged `release-sync-failed`. Resolve manually:
-
-          ```sh
-          git fetch origin main develop
-          git checkout -B release/next origin/develop
-          git merge origin/main      # resolve conflicts
-          git push origin release/next --force-with-lease
-          ```
+          The workflow opens an issue tagged `release-sync-failed` with a link to the run. Fix the cause, then re-run the workflow.
           EOF
 
       - name: Open issue on failure
@@ -222,21 +194,10 @@ jobs:
               body: [
                 `The auto-sync of \`release/next\` failed.`,
                 ``,
-                `Likely cause: merge conflict between \`develop\` and \`main\` in files other than the SDK-pin files.`,
-                ``,
                 `- Workflow run: ${runUrl}`,
                 `- Triggering commit: \`${context.sha}\``,
                 ``,
-                `## Resolve manually`,
-                ``,
-                '```sh',
-                'git fetch origin main develop',
-                'git checkout -B release/next origin/develop',
-                'git merge origin/main      # resolve conflicts',
-                'git push origin release/next --force-with-lease',
-                '```',
-                ``,
-                `The standing release PR will pick up the resolved branch on the next push to develop.`,
+                `Fix the cause, then re-run the workflow. It also runs on the next push to develop.`,
               ].join('\n'),
               labels: ['ci', 'release-sync-failed'],
             });
