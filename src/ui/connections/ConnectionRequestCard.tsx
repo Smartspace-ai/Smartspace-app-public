@@ -54,10 +54,14 @@ export function ConnectionRequestCard({ request, asked }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false);
   // Set when the person starts connecting from this card.
   const connectingHere = useRef(false);
+  // Set when the person answers from this card.
+  const answeredHere = useRef(false);
+  const doneRef = useRef<HTMLElement>(null);
   const { submit } = request;
   useEffect(() => {
     if (!live || !connected || !connectingHere.current) return;
     connectingHere.current = false;
+    answeredHere.current = true;
     setDialogOpen(false);
     submit({ connected: true });
   }, [live, connected, submit]);
@@ -66,11 +70,21 @@ export function ConnectionRequestCard({ request, asked }: Props) {
     request.state === 'answered' &&
     (request.answer as { connected?: unknown } | null)?.connected === true;
 
+  // The button they pressed goes away with the full card, so focus moves to
+  // the line that replaces it instead of dropping to the top of the page.
+  useEffect(() => {
+    if (!answeredConnected || !answeredHere.current) return;
+    answeredHere.current = false;
+    doneRef.current?.focus({ preventScroll: true });
+  }, [answeredConnected]);
+
   // Done: the request shrinks to one line, out of the answer's way.
   if (answeredConnected) {
     return (
       <section
-        aria-label={`Connect ${name}`}
+        ref={doneRef}
+        tabIndex={-1}
+        aria-label={`${name} connected`}
         className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 py-1 text-xs text-muted-foreground"
       >
         <Check aria-hidden className="h-3.5 w-3.5 text-primary" />
@@ -116,7 +130,10 @@ export function ConnectionRequestCard({ request, asked }: Props) {
             <Button
               size="sm"
               disabled={request.isAnswering}
-              onClick={() => submit({ connected: true })}
+              onClick={() => {
+                answeredHere.current = true;
+                submit({ connected: true });
+              }}
             >
               Continue
             </Button>

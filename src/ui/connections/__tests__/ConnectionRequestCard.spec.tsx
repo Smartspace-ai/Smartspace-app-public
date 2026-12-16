@@ -13,6 +13,7 @@ import { server } from '@/test/mocks/server';
 import {
   MessageList,
   MessageValueType,
+  threadsKeys,
   type Message,
   type MessageThread,
   type MessageValue,
@@ -213,12 +214,13 @@ describe('ConnectionRequestCard', () => {
         messageId: MESSAGE_ID,
         valueId: REQUEST_ID,
         value: { connected: true },
+        onStarted: expect.any(Function),
       })
     );
     expect(answerRequest).toHaveBeenCalledTimes(1);
-    const card = screen.getByRole('region', { name: 'Connect Xero' });
-    expect(await within(card).findByText('Xero connected')).toBeTruthy();
+    const done = await screen.findByRole('region', { name: 'Xero connected' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(done);
   });
 
   // Red when a person already connected is asked to connect again, or the
@@ -257,13 +259,12 @@ describe('ConnectionRequestCard', () => {
         messageId: MESSAGE_ID,
         valueId: REQUEST_ID,
         value: { connected: true },
+        onStarted: expect.any(Function),
       })
     );
-    await waitFor(() =>
-      expect(
-        within(card).queryByRole('button', { name: 'Continue' })
-      ).toBeNull()
-    );
+    const done = await screen.findByRole('region', { name: 'Xero connected' });
+    expect(within(done).queryByRole('button')).toBeNull();
+    expect(document.activeElement).toBe(done);
   });
 
   // Red when an old request stays answerable after a later message: only the
@@ -368,8 +369,8 @@ describe('ConnectionRequestCard', () => {
       }),
     });
 
-    const card = await screen.findByRole('region', { name: 'Connect Xero' });
-    expect(within(card).getByText('Xero connected')).toBeTruthy();
+    const card = await screen.findByRole('region', { name: 'Xero connected' });
+    expect(document.activeElement).not.toBe(card);
     expect(within(card).queryByRole('button')).toBeNull();
     expect(within(card).queryByText(/to complete this task/)).toBeNull();
     expect(
@@ -411,6 +412,105 @@ describe('ConnectionRequestCard', () => {
 
     finish(answered);
     await waitFor(() => expect(log.getAttribute('aria-busy')).toBe('false'));
+  });
+
+  // Red when the live stream, which opens on the thread's own running state,
+  // never opens for an answered turn: its text would only show at the end.
+  it('marks the thread itself as running once the server accepts the answer', async () => {
+    server.use(
+      http.get('*/me/connections', () => HttpResponse.json([xeroConnected]))
+    );
+    let start: () => void = () => undefined;
+    const answerRequest = vi.fn(
+      ({ onStarted }: { onStarted?: () => void }) =>
+        new Promise<Message>(() => {
+          start = () => onStarted?.();
+        })
+    );
+
+    const { queryClient } = renderWithChat(<MessageList />, {
+      workspaceId: WORKSPACE_ID,
+      threadId: THREAD_ID,
+      identity: ASKER,
+      renderRequest: renderMessageRequest,
+      service: createFakeChatService({
+        fetchMessages: async () => [asking],
+        fetchThread: async () => thread,
+        fetchWorkspace: async () => workspace,
+        answerRequest,
+      }),
+    });
+    const detail = threadsKeys.detail(WORKSPACE_ID, THREAD_ID);
+    queryClient.setQueryData(detail, thread);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(answerRequest).toHaveBeenCalled());
+    expect(queryClient.getQueryData(detail)).toMatchObject({
+      isFlowRunning: false,
+    });
+
+    start();
+
+    expect(queryClient.getQueryData(detail)).toMatchObject({
+      isFlowRunning: true,
+    });
+  });
+
+  // Red when losing the response after the answer was accepted is shown as a
+  // failed answer: the turn is still going, and cannot be answered again.
+  it('stays answered when the response is lost after the turn started', async () => {
+    server.use(
+      http.get('*/me/connections', () => HttpResponse.json([xeroConnected]))
+    );
+    let messages = [asking];
+    const answerRequest = vi.fn(
+      async ({ onStarted }: { onStarted?: () => void }): Promise<Message> => {
+        messages = [
+          {
+            ...answered,
+            values: [
+              requestValue,
+              answerValue,
+              {
+                ...requestValue,
+                id: 'a1b2c3d4-0000-4000-8000-000000000002',
+                name: 'response',
+                value: 'You have three invoices.',
+                channels: {},
+              },
+            ],
+          },
+        ];
+        onStarted?.();
+        throw new Error('network');
+      }
+    );
+
+    renderWithChat(
+      <>
+        <MessageList />
+        <Toaster />
+      </>,
+      {
+        workspaceId: WORKSPACE_ID,
+        threadId: THREAD_ID,
+        identity: ASKER,
+        renderRequest: renderMessageRequest,
+        service: createFakeChatService({
+          fetchMessages: async () => messages,
+          fetchThread: async () => thread,
+          fetchWorkspace: async () => workspace,
+          answerRequest,
+        }),
+      }
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('You have three invoices.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Xero connected' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(screen.queryByText('Failed to continue')).toBeNull();
   });
 
   // Red when a refused answer leaves the card looking answered, or fails

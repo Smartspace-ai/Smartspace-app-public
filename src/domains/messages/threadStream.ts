@@ -64,19 +64,17 @@ export function useThreadMessageStream(
     const byCreatedAt = (a: Message, b: Message) =>
       a.createdAt.getTime() - b.createdAt.getTime();
 
-    // Collapse a message's `values` so each (name, type) pair appears at
-    // most once, retaining the LAST occurrence. The server's terminal
-    // message frame can carry every streaming chunk as its own response
-    // OUTPUT value side-by-side; without this collapse `MessageItem`
-    // renders one bubble per value, producing the cumulative-text-ladder
-    // we see at the end of a flow run.
+    // Collapse repeats of the same value, retaining the LAST occurrence.
+    // Keyed on `id`, as `MessageItem` and `applyDeltaToMessage` are: a turn
+    // that asks the person twice holds two values of one name, and both have
+    // to survive. A value with no id falls back to (name, type).
     const dedupValuesInMessage = (m: Message): Message => {
       const values = m.values ?? [];
       if (values.length <= 1) return m;
       const slot = new Map<string, number>();
       const out: typeof values = [];
       for (const v of values) {
-        const key = `${v.name}|${v.type}`;
+        const key = v.id ? `id|${v.id}` : `nametype|${v.name}|${v.type}`;
         const i = slot.get(key);
         if (i !== undefined) {
           out[i] = v;

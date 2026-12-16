@@ -211,6 +211,35 @@ describe('useThreadMessageStream reconnect', () => {
     expect(list?.[0].values?.map((v) => v.id)).toContain('temp-abc-add');
   });
 
+  // Red when the snapshot keeps one value per name: the first of two requests
+  // in a turn, and its answer, would vanish while the turn streams.
+  it('keeps every request of a turn that asked more than once', async () => {
+    const values = [
+      { id: 'ask-1', name: '_request', type: 'Output' },
+      { id: 'answer-1', name: '_request', type: 'Input' },
+      { id: 'ask-2', name: '_request', type: 'Output' },
+      { id: 'answer-2', name: '_request', type: 'Input' },
+    ];
+    streamMock.mockImplementation(async ({ onSnapshot }) => {
+      onSnapshot?.([{ ...serverMessage, values }] as never);
+      return { status: 'completed' as const };
+    });
+
+    const { unmount } = mount();
+    await vi.advanceTimersByTimeAsync(0);
+    unmount();
+
+    const list = queryClient.getQueryData<{ values?: { id: string }[] }[]>(
+      messagesKeys.list('t1')
+    );
+    expect(list?.[0].values?.map((v) => v.id)).toEqual([
+      'ask-1',
+      'answer-1',
+      'ask-2',
+      'answer-2',
+    ]);
+  });
+
   it('keeps an unsent optimistic message across a reopen', async () => {
     // useSendMessage's placeholder, flagged `optimistic` and not yet known to
     // the server.
