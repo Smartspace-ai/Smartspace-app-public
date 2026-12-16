@@ -42,13 +42,15 @@ export interface ChatService {
   /**
    * Submit a structured input (e.g. form values) to an existing message. The
    * server streams `IAsyncEnumerable<Message>`; the last successfully parsed
-   * frame is returned.
+   * frame is returned. Call `onStarted` once the server has accepted the input
+   * and the turn is running.
    */
   addInputToMessage(args: {
     messageId: string;
     name: string;
     value: unknown;
     channels: Record<string, number> | null;
+    onStarted?: () => void;
   }): Promise<Message>;
 
   /**

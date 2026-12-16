@@ -111,17 +111,19 @@ export async function addInputToMessage({
   name,
   value,
   channels,
+  onStarted,
 }: {
   messageId: string;
   name: string;
   value: unknown;
   channels: Record<string, number> | null;
+  onStarted?: () => void;
 }): Promise<Message> {
-  return postAndReadLastMessage(`/messages/${messageId}/values`, {
-    name,
-    value,
-    channels,
-  });
+  return postAndReadLastMessage(
+    `/messages/${messageId}/values`,
+    { name, value, channels },
+    onStarted
+  );
 }
 
 // Answer a waiting `_request` output by its value id. The server works out the
@@ -144,7 +146,8 @@ export async function answerMessageRequest({
 
 async function postAndReadLastMessage(
   path: string,
-  body: unknown
+  body: unknown,
+  onFirstMessage?: () => void
 ): Promise<Message> {
   const response = await fetchAuthed(path, {
     method: 'POST',
@@ -169,9 +172,11 @@ async function postAndReadLastMessage(
     try {
       const parsed = JSON.parse(frame.data) as Record<string, unknown>;
       coerceMessageDto(parsed);
-      last = mapMessageDtoToModel(
+      const message = mapMessageDtoToModel(
         preserveErrorCodes(parsed, messageDtoSchema.parse(parsed))
       );
+      if (!last) onFirstMessage?.();
+      last = message;
     } catch {
       // Ignore malformed/partial frames; the next frame will bring fresh state.
     }

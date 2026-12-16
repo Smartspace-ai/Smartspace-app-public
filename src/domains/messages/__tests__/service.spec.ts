@@ -237,12 +237,17 @@ describe('messages service', () => {
     ) as unknown as typeof fetch;
     globalThis.fetch = fetchMock;
 
+    const onStarted = vi.fn();
     const result = await addInputToMessage({
       messageId: 'm1',
       name: 'test',
       value: 'v',
       channels: null,
+      onStarted,
     });
+
+    // Once, on the first of the two frames.
+    expect(onStarted).toHaveBeenCalledTimes(1);
 
     // Last frame wins (final message after streaming completes).
     expect(result.id).toBe('m3');
