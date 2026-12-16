@@ -9,6 +9,7 @@ import {
   type Message,
   MessageValueType,
   messagesKeys,
+  threadsKeys,
   useAddInputToMessage,
   useSendMessage,
 } from '@smartspace/chat-ui';
@@ -257,13 +258,133 @@ describe('useAddInputToMessage', () => {
 
     const after =
       queryClient.getQueryData<Message[]>(messagesKeys.list('t1')) ?? [];
-    // onError restores the pre-mutation snapshot — both plain messages survive.
+    // onError takes back only the input — both plain messages survive.
     expect(after.map((m) => m.id)).toEqual(['msg-1', 'msg-2']);
     // No temp- values remain on the target message.
     const targetMsg = after.find((m) => m.id === 'msg-1');
+    expect(targetMsg?.values?.some((v) => v.id.startsWith('temp-'))).toBe(
+      false
+    );
+  });
+
+  // Red when the live stream, which opens on the thread's own running state,
+  // never opens for an answered question: the reply would only show at the end.
+  it('marks the thread as running once the server accepts the input', async () => {
+    let start: () => void = () => undefined;
+    const addInputToMessage = vi.fn(
+      ({ onStarted }: { onStarted?: () => void }) =>
+        new Promise<Message>(() => {
+          start = () => onStarted?.();
+        })
+    );
+    const { result, queryClient } = renderHookWithChat(
+      () => useAddInputToMessage(),
+      {
+        workspaceId: 'w1',
+        threadId: 't1',
+        service: createFakeChatService({ addInputToMessage }),
+      }
+    );
+    const detail = threadsKeys.detail('w1', 't1');
+    const optimistic = threadsKeys.optimisticRunning('t1');
+    queryClient.setQueryData(detail, { id: 't1', isFlowRunning: false });
+
+    await act(async () => {
+      result.current.addInputToMessageMutation.mutate({
+        threadId: 't1',
+        messageId: 'msg-1',
+        name: '_user',
+        value: { name: 'Ada' },
+        channels: null,
+      });
+    });
+    expect(addInputToMessage).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData(optimistic)).toBe(true);
+    expect(queryClient.getQueryData(detail)).toMatchObject({
+      isFlowRunning: false,
+    });
+
+    act(() => start());
+
+    expect(queryClient.getQueryData(detail)).toMatchObject({
+      isFlowRunning: true,
+    });
+    expect(queryClient.getQueryData(optimistic)).toBe(false);
+  });
+
+  // Red when losing the response after the input was accepted is treated as a
+  // refusal: the form would reopen on a turn that is still going.
+  it('keeps the input when the response is lost after the turn started', async () => {
+    const addInputToMessage = vi.fn(
+      async ({ onStarted }: { onStarted?: () => void }): Promise<Message> => {
+        onStarted?.();
+        throw new Error('network');
+      }
+    );
+    const { result, queryClient } = renderHookWithChat(
+      () => useAddInputToMessage(),
+      {
+        threadId: 't1',
+        service: createFakeChatService({ addInputToMessage }),
+      }
+    );
+    queryClient.setQueryData<Message[]>(messagesKeys.list('t1'), [
+      baseMessage({ id: 'msg-1' }),
+    ]);
+
+    await act(async () => {
+      await result.current.addInputToMessageMutation.mutateAsync({
+        threadId: 't1',
+        messageId: 'msg-1',
+        name: '_user',
+        value: { name: 'Ada' },
+        channels: null,
+      });
+    });
+
+    const list = queryClient.getQueryData<Message[]>(messagesKeys.list('t1'));
+    expect(list?.[0].values?.map((v) => v.name)).toEqual(['prompt', '_user']);
     expect(
-      targetMsg?.values?.some((v) => v.id.startsWith('temp-'))
-    ).toBe(false);
+      queryClient.getQueryState(messagesKeys.list('t1'))?.isInvalidated
+    ).toBe(true);
+  });
+
+  // Red when a refused input puts back the whole list as it was before, losing
+  // anything that arrived in between.
+  it('keeps what arrived meanwhile when the input is refused', async () => {
+    const addInputToMessage = vi.fn(async (): Promise<Message> => {
+      queryClient.setQueryData<Message[]>(
+        messagesKeys.list('t1'),
+        (old = []) => [...old, baseMessage({ id: 'msg-2' })]
+      );
+      throw new Error('409');
+    });
+    const { result, queryClient } = renderHookWithChat(
+      () => useAddInputToMessage(),
+      {
+        threadId: 't1',
+        service: createFakeChatService({ addInputToMessage }),
+      }
+    );
+    queryClient.setQueryData<Message[]>(messagesKeys.list('t1'), [
+      baseMessage({ id: 'msg-1' }),
+    ]);
+
+    await act(async () => {
+      await expect(
+        result.current.addInputToMessageMutation.mutateAsync({
+          threadId: 't1',
+          messageId: 'msg-1',
+          name: '_user',
+          value: { name: 'Ada' },
+          channels: null,
+        })
+      ).rejects.toThrow('409');
+    });
+
+    const list = queryClient.getQueryData<Message[]>(messagesKeys.list('t1'));
+    expect(list?.map((m) => m.id)).toEqual(['msg-1', 'msg-2']);
+    expect(list?.[0].values?.map((v) => v.name)).toEqual(['prompt']);
   });
 
   it('two rapid calls produce different IDs, neither matching a timestamp-only format', async () => {

@@ -111,17 +111,19 @@ export async function addInputToMessage({
   name,
   value,
   channels,
+  onStarted,
 }: {
   messageId: string;
   name: string;
   value: unknown;
   channels: Record<string, number> | null;
+  onStarted?: () => void;
 }): Promise<Message> {
-  return postAndReadLastMessage(`/messages/${messageId}/values`, {
-    name,
-    value,
-    channels,
-  });
+  return postAndReadLastMessage(
+    `/messages/${messageId}/values`,
+    { name, value, channels },
+    onStarted
+  );
 }
 
 // Answer a waiting `_request` output by its value id. The server works out the
