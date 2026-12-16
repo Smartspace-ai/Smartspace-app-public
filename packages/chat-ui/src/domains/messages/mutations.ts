@@ -380,8 +380,8 @@ export function useAnswerRequest() {
           },
         });
       } catch (err) {
-        // Lost the response after the answer was accepted: the turn carries on
-        // without us, so this is not a failed answer.
+        // Lost the response after the answer was accepted. It is stored and the
+        // turn usually carries on, so this is not a failed answer.
         if (started) return null;
         throw err;
       }
